@@ -1948,7 +1948,117 @@ background: linear-gradient(90deg, rgba(214, 255, 143, 1) 0%, rgba(75, 247, 17, 
   box-sizing: border-box;
 }
 
-.encounter-form,
+.master-notes-list-controls,
+.master-note-editor-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.master-notes-list-controls input[type="date"] {
+  width: auto;
+}
+
+.master-notes-list {
+  display: grid;
+  gap: 8px;
+  max-height: 60vh;
+  overflow-y: auto;
+  margin-top: 14px;
+}
+
+.master-note-card {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 10px;
+  background: rgba(255,255,255,.04);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.master-note-card:hover,
+.master-note-card:focus-visible {
+  border-color: var(--ring);
+  outline: none;
+}
+
+.master-note-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.master-note-card-heading strong {
+  overflow-wrap: anywhere;
+}
+
+.master-note-card-heading time,
+.master-note-preview {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.master-note-preview {
+  overflow-wrap: anywhere;
+}
+
+.master-notes-empty {
+  text-align: center;
+  padding: 28px 12px;
+}
+
+.master-note-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(170px, auto);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.master-note-fields label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.master-note-fields input {
+  width: 100%;
+  box-sizing: border-box;
+  color: inherit;
+}
+
+#masterNoteText-visual {
+  min-height: 45vh;
+}
+
+.master-note-reminder {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.master-note-reminder input {
+  width: auto;
+  margin-top: 3px;
+}
+
+.master-note-reminder-status.error {
+  color: #f87171;
+}
+
+@media (max-width: 520px) {
+  .master-note-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
 .battle-add {
   display: flex;
   flex-wrap: wrap;
@@ -1957,46 +2067,9 @@ background: linear-gradient(90deg, rgba(214, 255, 143, 1) 0%, rgba(75, 247, 17, 
   margin-bottom: 14px;
 }
 
-.encounter-form input,
-.encounter-form select,
 .battle-add input,
 .battle-add select {
   min-height: 36px;
-}
-
-.encounter-form input:first-child,
-.encounter-form input:nth-of-type(2) {
-  flex: 1 1 180px;
-}
-
-.encounter-list {
-  display: grid;
-  gap: 8px;
-}
-
-.encounter-card {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid rgba(255,255,255,.12);
-  border-radius: 10px;
-  background: rgba(255,255,255,.04);
-}
-
-.encounter-card > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.encounter-card p {
-  margin: 0;
-  color: var(--muted);
-}
-
-.encounter-status {
-  color: #93c5fd;
-  font-size: 12px;
 }
 
 .battle-modal {

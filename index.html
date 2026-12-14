@@ -71,7 +71,6 @@
                 <h3 class="menu-section-title">Pokémon</h3>
                 <button id="healAllBtn" class="menu-btn" title="Poner la vida de todos al máximo">💊 Curar todos</button>
                 <button id="sideMasterBtn" class="menu-btn campaign-feature" hidden>📝 Notas del máster</button>
-                <button id="sideEncountersBtn" class="menu-btn campaign-feature" hidden>📍 Encuentros</button>
                 <button id="sideBattleBtn" class="menu-btn campaign-feature" hidden>⚔️ Batalla</button>
                 <details class="menu-disclosure">
                     <summary>🔄 Intercambios</summary>
@@ -484,32 +483,36 @@
       <div class="spacer"></div>
       <button id="closeMasterNotes" type="button" class="btn">Cerrar</button>
     </header>
-    <div class="content">
-      <textarea id="masterNotesText" class="campaign-textarea" placeholder="Notas privadas de la campaña..."></textarea>
-    </div>
-  </div>
-</dialog>
-
-<dialog id="encountersDialog" class="campaign-dialog">
-  <div class="modal">
-    <header>
-      <h2 style="margin:0;font-size:18px">Encuentros</h2>
-      <div class="spacer"></div>
-      <button id="closeEncounters" type="button" class="btn">Cerrar</button>
-    </header>
-    <div class="content">
-      <div class="encounter-form">
-        <input id="encounterName" type="text" placeholder="Nombre o lugar" />
-        <select id="encounterOutcome">
-          <option value="pending">Pendiente</option>
-          <option value="won">Resuelto</option>
-          <option value="escaped">Escapó</option>
-          <option value="captured">Capturado</option>
-        </select>
-        <input id="encounterNotes" type="text" placeholder="Notas" />
-        <button id="addEncounterBtn" type="button" class="btn btn-primary">Añadir encuentro</button>
+    <div id="masterNotesListView" class="content master-notes-view">
+      <div class="master-notes-list-controls">
+        <label for="newMasterNoteDate">Nueva nota para</label>
+        <input id="newMasterNoteDate" type="date" />
+        <button id="newMasterNoteBtn" type="button" class="btn btn-primary">＋ Nueva nota</button>
       </div>
-      <div id="encounterList" class="encounter-list"></div>
+      <div id="masterNotesList" class="master-notes-list" aria-live="polite"></div>
+    </div>
+    <div id="masterNoteEditorView" class="content master-notes-view" hidden>
+      <div class="master-note-editor-controls">
+        <button id="backToMasterNotesBtn" type="button" class="btn">← Todas las notas</button>
+        <div class="spacer"></div>
+        <button id="deleteMasterNoteBtn" type="button" class="btn danger">Eliminar nota</button>
+      </div>
+      <div class="master-note-fields">
+        <label>
+          <span>Título</span>
+          <input id="masterNoteTitle" type="text" maxlength="120" placeholder="Título de la nota" />
+        </label>
+        <label>
+          <span>Fecha</span>
+          <input id="masterNoteDate" type="date" />
+        </label>
+      </div>
+      <label class="master-note-reminder">
+        <input id="masterNoteReminder" type="checkbox" />
+        <span>Enviar recordatorio por email a las 09:00 (Canarias)</span>
+      </label>
+      <p id="masterNoteReminderStatus" class="muted small master-note-reminder-status"></p>
+      <textarea id="masterNoteText" class="campaign-textarea" placeholder="Escribe la nota..."></textarea>
     </div>
   </div>
 </dialog>
