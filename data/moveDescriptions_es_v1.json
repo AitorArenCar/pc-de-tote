@@ -109,5 +109,6 @@
   "shadow-mist": "Reduce mucho la Evasión del objetivo.",
   "shadow-panic": "Confunde al objetivo.",
   "shadow-shed": "Elimina los efectos de Pantalla de Luz, Reflejo y Velo Sagrado.",
-  "shadow-sky": "Provoca un cielo oscuro durante cinco turnos."
+  "shadow-sky": "Provoca un cielo oscuro durante cinco turnos.",
+  "nihil-light": "Desata una poderosa luz que ignora todas las leyes de la naturaleza. Puede golpear a Pokémon de tipo Hada e ignora los cambios en las características del rival."
 }
