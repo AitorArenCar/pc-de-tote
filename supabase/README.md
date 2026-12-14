@@ -66,69 +66,13 @@ no sustituye una prueba de concurrencia con conexiones independientes en staging
 
 Referencia: [funciones de base de datos y permisos en Supabase](https://supabase.com/docs/guides/database/functions).
 
-## Recordatorios por email de notas del máster
+## Recordatorios de notas del máster
 
-Los recordatorios usan `migrations/20261214_campaign_reminders.sql`,
-`functions/send-campaign-reminders/index.ts`, Supabase Cron y Resend. No se
-envían desde el navegador: el backend los procesa aunque la app esté cerrada.
-El envío está limitado a las cuentas de prueba `aitorarencar` y
-`aitorarencar2`, a la fecha futura de la nota y a las 09:00 de `Atlantic/Canary`.
-Si el primer intento falla, Cron reintenta cada cinco minutos mientras siga siendo
-ese día. Una nota cuya fecha sea igual o anterior a su `created_day` no se envía.
+Los recordatorios son locales a cada navegador y no usan Supabase, Resend,
+correo electrónico ni notificaciones del sistema. Al activar el recordatorio,
+aparece un punto rojo junto a la nota en su fecha, usando la zona horaria de
+Canarias. El punto desaparece al abrir esa nota.
 
-### Configuración
-
-1. En el SQL Editor de Supabase, aplica la migración
-   `migrations/20261214_campaign_reminders.sql`.
-2. Verifica un dominio y una dirección remitente en Resend.
-3. Configura los secretos y publica la función:
-
-   ```sh
-   supabase secrets set RESEND_API_KEY=re_... RESEND_FROM_EMAIL="Pc de Tote <avisos@tu-dominio>"
-   openssl rand -hex 32
-   supabase secrets set CAMPAIGN_REMINDER_CRON_SECRET="PASTE_GENERATED_SECRET_HERE"
-   supabase functions deploy send-campaign-reminders --no-verify-jwt
-   ```
-
-   `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` los proporciona Supabase al
-   runtime de Edge Functions. La función no acepta llamadas sin el secreto
-   `x-cron-secret`. Guarda el mismo valor generado en Vault en
-   el paso siguiente.
-4. Habilita `pg_cron`, `pg_net` y `supabase_vault` en **Database → Extensions**.
-   En el SQL Editor, guarda la URL del proyecto, la anon key y el mismo secreto
-   de Cron en Vault. Sustituye los marcadores por sus valores reales; no los
-   guardes en el repositorio:
-
-   ```sql
-   select vault.create_secret('https://<project-ref>.supabase.co', 'campaign_project_url');
-   select vault.create_secret('<supabase-anon-key>', 'campaign_anon_key');
-   select vault.create_secret('PASTE_THE_SAME_CRON_SECRET_HERE', 'campaign_reminder_cron_secret');
-   ```
-5. Programa la llamada cada 5 minutos:
-
-   ```sql
-   select cron.schedule(
-     'campaign-reminders-every-5-minutes',
-     '*/5 * * * *',
-     $$
-     select net.http_post(
-       url := (select decrypted_secret from vault.decrypted_secrets where name = 'campaign_project_url')
-         || '/functions/v1/send-campaign-reminders',
-       headers := jsonb_build_object(
-         'Content-Type', 'application/json',
-         'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'campaign_anon_key'),
-         'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'campaign_reminder_cron_secret')
-       ),
-       body := '{}'::jsonb
-     );
-     $$
-   );
-   ```
-
-La función solo envía desde las 09:00 de Canarias y solo procesa recordatorios
-cuya fecha sea el día actual en esa zona; en condiciones normales, el correo
-llega dentro de los cinco minutos posteriores a las 09:00. La clave idempotente de Resend evita
-duplicados si el proveedor acepta el correo pero la actualización de estado
-falla. Si Resend falla, Cron reintenta cada cinco minutos mientras siga siendo
-ese día. Prueba primero con una dirección remitente y un recordatorio de mañana;
-comprueba el email, `sent_at` y `status` antes de usarlo en campaña.
+Como las notas se guardan en el almacenamiento local del navegador, el punto
+solo aparece en ese navegador mientras la aplicación esté abierta y se consulte
+el listado de notas. No se muestra si la fecha ya pasó.

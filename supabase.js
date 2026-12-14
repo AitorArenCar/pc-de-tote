@@ -186,54 +186,6 @@ async function getUser() {
     return data || [];
   }
 
-  function campaignLocalDate() {
-    const parts = new Intl.DateTimeFormat('en', {
-      timeZone: 'Atlantic/Canary',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    }).formatToParts(new Date());
-    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-    return `${values.year}-${values.month}-${values.day}`;
-  }
-
-  async function upsertCampaignReminder(reminder) {
-    const user = await getUser();
-    if (!user?.email) throw new Error('Debes iniciar sesión con un email válido');
-    if (String(user.id) !== String(reminder?.ownerUserId || '')) {
-      throw new Error('La sesión cambió. Vuelve a abrir la nota antes de guardar el recordatorio');
-    }
-    if (!reminder?.noteId || !reminder.reminderDate || !reminder.createdDay ||
-        reminder.reminderDate <= campaignLocalDate() ||
-        reminder.reminderDate <= reminder.createdDay) {
-      throw new Error('La fecha del recordatorio debe ser posterior a hoy y al día de creación');
-    }
-
-    const { error } = await sb.from('campaign_reminders').upsert({
-      user_id: user.id,
-      note_id: String(reminder.noteId),
-      recipient_email: user.email,
-      note_title: String(reminder.title || 'Recordatorio del máster').slice(0, 120),
-      note_body: String(reminder.body || '').slice(0, 20000),
-      reminder_date: reminder.reminderDate,
-      created_day: reminder.createdDay
-    }, { onConflict: 'user_id,note_id' });
-    if (error) throw error;
-  }
-
-  async function deleteCampaignReminder(noteId, ownerUserId) {
-    const user = await getUser();
-    if (!user) throw new Error('Debes iniciar sesión');
-    if (String(user.id) !== String(ownerUserId || '')) {
-      throw new Error('La sesión cambió. Vuelve a abrir la nota antes de cancelar el recordatorio');
-    }
-    const { error } = await sb.from('campaign_reminders')
-      .delete()
-      .eq('user_id', user.id)
-      .eq('note_id', String(noteId));
-    if (error) throw error;
-  }
-
   // === Helpers DB: usuarios (para búsqueda de compañeros) ===
   async function listUsers() {
     const currentUser = await getUser();
@@ -414,7 +366,7 @@ async function getUser() {
   // expone helpers
   window.Supa = { 
     signUp, signIn, signOut, getUser, uploadBg, saveBox, loadBox, listBoxes, listUserBoxes, renameBox, getBoxById,
-    createBoxBackup, listBoxBackups, subscribeBoxChanges, upsertCampaignReminder, deleteCampaignReminder,
+    createBoxBackup, listBoxBackups, subscribeBoxChanges,
     listUsers, createTrade, getPendingTrades, getUserTrades, acceptBoxTrade, rejectTrade,
     getTradeById, subscribeTrades
   };

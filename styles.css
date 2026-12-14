@@ -1994,8 +1994,24 @@ background: linear-gradient(90deg, rgba(214, 255, 143, 1) 0%, rgba(75, 247, 17, 
   gap: 12px;
 }
 
+.master-note-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .master-note-card-heading strong {
   overflow-wrap: anywhere;
+}
+
+.master-note-reminder-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, .18);
 }
 
 .master-note-card-heading time,

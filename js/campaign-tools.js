@@ -4,8 +4,7 @@ let campaignUserKey = '';
 let campaignState = null;
 let battleActiveId = null;
 let selectedMasterNoteId = '';
-const campaignReminderTimers = new Map();
-const campaignReminderQueues = new Map();
+let campaignReminderDay = '';
 
 function campaignAccountAllowed(email) {
     const clean = String(email || '').trim().toLowerCase();
@@ -99,6 +98,16 @@ function setupCampaignTools() {
 
     getCampaignUser().then(setCampaignUser);
     window.sb?.auth?.onAuthStateChange((_event, session) => setCampaignUser(session?.user || null));
+    campaignReminderDay = localDateKey();
+    setInterval(() => {
+        const today = localDateKey();
+        if (today === campaignReminderDay) return;
+        campaignReminderDay = today;
+        if (document.getElementById('masterNotesDialog')?.open &&
+            !document.getElementById('masterNotesListView')?.hidden) {
+            renderMasterNotesList();
+        }
+    }, 60 * 1000);
 }
 
 function openMasterNotes() {
@@ -136,6 +145,7 @@ function migrateMasterNotes(raw) {
                 createdAt: note.createdAt || new Date().toISOString(),
                 createdDay: String(note.createdDay || localDateKey(new Date(note.createdAt || Date.now()))),
                 reminderEnabled: !!note.reminderEnabled,
+                reminderSeenDate: String(note.reminderSeenDate || ''),
                 updatedAt: note.updatedAt || note.createdAt || new Date().toISOString()
             }));
     }
@@ -189,6 +199,7 @@ function setupMasterNotes() {
             createdAt: now,
             createdDay: localDateKey(),
             reminderEnabled: false,
+            reminderSeenDate: '',
             updatedAt: now
         };
         campaignState.masterNotes.unshift(note);
@@ -197,17 +208,9 @@ function setupMasterNotes() {
     });
 
     document.getElementById('backToMasterNotesBtn')?.addEventListener('click', showMasterNotesList);
-    document.getElementById('deleteMasterNoteBtn')?.addEventListener('click', async () => {
+    document.getElementById('deleteMasterNoteBtn')?.addEventListener('click', () => {
         const note = getSelectedMasterNote();
         if (!note || !confirm('¿Eliminar esta nota?')) return;
-        if (note.reminderEnabled) {
-            try {
-                await window.Supa.deleteCampaignReminder(note.id, campaignUserKey);
-            } catch (error) {
-                updateMasterNoteReminderStatus(`No se pudo cancelar el recordatorio: ${error.message}`, true);
-                return;
-            }
-        }
         campaignState.masterNotes = campaignState.masterNotes.filter(entry => entry.id !== note.id);
         selectedMasterNoteId = '';
         saveCampaignState();
@@ -220,9 +223,8 @@ function setupMasterNotes() {
     reminderCheckbox?.addEventListener('change', () => {
         const note = getSelectedMasterNote();
         if (!note) return;
-        const previousReminder = note.reminderEnabled;
         note.reminderEnabled = reminderCheckbox.checked && isMasterNoteReminderEligible(note);
-        saveSelectedMasterNote({ previousReminder, immediateReminderSync: true });
+        saveSelectedMasterNote();
     });
 }
 
@@ -238,12 +240,13 @@ function openMasterNote(noteId) {
     document.getElementById('masterNoteEditorView').hidden = false;
     document.getElementById('masterNoteTitle').value = note.title;
     document.getElementById('masterNoteDate').value = note.date;
+    const today = localDateKey();
+    markMasterNoteReminderSeen(note, today);
     const reminderCheckbox = document.getElementById('masterNoteReminder');
-    if (note.reminderEnabled && note.date < localDateKey()) {
+    if (note.reminderEnabled && note.date < today) {
         note.reminderEnabled = false;
-        saveCampaignState();
-        queueCampaignReminderSync(note, true);
     }
+    saveCampaignState();
     if (reminderCheckbox) {
         reminderCheckbox.checked = !!note.reminderEnabled;
         reminderCheckbox.disabled = !isMasterNoteReminderEligible(note);
@@ -254,7 +257,6 @@ function openMasterNote(noteId) {
     const editor = document.getElementById('masterNoteText-visual');
     if (editor) editor.innerHTML = RichText.render(note.content);
     document.getElementById('masterNoteTitle').focus();
-    if (note.reminderEnabled && isMasterNoteReminderEligible(note)) queueCampaignReminderSync(note, true);
 }
 
 function showMasterNotesList() {
@@ -265,14 +267,11 @@ function showMasterNotesList() {
 }
 
 function saveSelectedMasterNote({
-    dateChanged = false,
-    previousReminder,
-    immediateReminderSync = false
+    dateChanged = false
 } = {}) {
     if (!campaignUserKey || !campaignState) return;
     const note = getSelectedMasterNote();
     if (!note) return;
-    const wasReminderEnabled = previousReminder ?? note.reminderEnabled;
     note.title = document.getElementById('masterNoteTitle').value.trim();
     note.date = document.getElementById('masterNoteDate').value || localDateKey();
     note.content = document.getElementById('masterNoteText').value;
@@ -285,15 +284,23 @@ function saveSelectedMasterNote({
     }
     updateMasterNoteReminderStatus(reminderStatusMessage(note));
     saveCampaignState();
-    if (wasReminderEnabled !== note.reminderEnabled ||
-        (note.reminderEnabled && isMasterNoteReminderEligible(note))) {
-        queueCampaignReminderSync(note, immediateReminderSync || dateChanged || wasReminderEnabled !== note.reminderEnabled);
-    }
 }
 
-function isMasterNoteReminderEligible(note) {
-    const today = localDateKey();
+function isMasterNoteReminderEligible(note, today = localDateKey()) {
     return note.date > today && note.date > note.createdDay;
+}
+
+function isMasterNoteReminderPending(note, today = localDateKey()) {
+    return !!note.reminderEnabled &&
+        note.date === today &&
+        note.date > note.createdDay &&
+        note.reminderSeenDate !== today;
+}
+
+function markMasterNoteReminderSeen(note, today = localDateKey()) {
+    if (!isMasterNoteReminderPending(note, today)) return false;
+    note.reminderSeenDate = today;
+    return true;
 }
 
 function updateMasterNoteReminderStatus(message, isError = false) {
@@ -304,51 +311,19 @@ function updateMasterNoteReminderStatus(message, isError = false) {
 }
 
 function reminderStatusMessage(note) {
-    if (note.reminderEnabled && note.date === localDateKey() && note.date > note.createdDay) {
-        return 'El recordatorio está previsto para hoy a las 09:00 (Canarias).';
+    const today = localDateKey();
+    if (note.reminderEnabled && note.date === today && note.date > note.createdDay) {
+        return note.reminderSeenDate === today
+            ? 'Recordatorio visto. El punto rojo ya se ha quitado del listado.'
+            : 'Hay un recordatorio para hoy. El punto rojo desaparecerá al abrir esta nota.';
     }
-    if (!isMasterNoteReminderEligible(note)) {
-        return 'Solo puedes activar el recordatorio si la fecha es posterior a hoy y al día de creación de la nota.';
+    if (note.reminderEnabled) {
+        return 'El día indicado aparecerá un punto rojo en el listado hasta que abras esta nota.';
     }
-    return note.reminderEnabled
-        ? 'El email está programado para las 09:00 (Canarias) del día indicado.'
-        : 'Activa la casilla para recibir un email ese día.';
-}
-
-function queueCampaignReminderSync(note, immediate = false) {
-    const ownerUserId = campaignUserKey;
-    clearTimeout(campaignReminderTimers.get(note.id));
-    const timer = setTimeout(() => {
-        const previous = campaignReminderQueues.get(note.id) || Promise.resolve();
-        if (selectedMasterNoteId === note.id) updateMasterNoteReminderStatus('Guardando recordatorio en la nube...');
-        const request = previous.catch(() => {}).then(async () => {
-            if (!campaignUserKey || campaignUserKey !== ownerUserId) return;
-            if (note.reminderEnabled && isMasterNoteReminderEligible(note)) {
-                const content = document.createElement('div');
-                content.innerHTML = RichText.render(note.content);
-                const plainText = (content.innerText || content.textContent || '').trim();
-                await window.Supa.upsertCampaignReminder({
-                    noteId: note.id,
-                    ownerUserId,
-                    title: note.title || 'Recordatorio del máster',
-                    body: plainText,
-                    reminderDate: note.date,
-                    createdDay: note.createdDay
-                });
-                if (selectedMasterNoteId === note.id) updateMasterNoteReminderStatus('Recordatorio programado en la nube.');
-            } else {
-                await window.Supa.deleteCampaignReminder(note.id, ownerUserId);
-                if (selectedMasterNoteId === note.id) updateMasterNoteReminderStatus('Recordatorio desactivado.');
-            }
-        }).catch(error => {
-            console.error('No se pudo sincronizar el recordatorio', error);
-            if (selectedMasterNoteId === note.id) {
-                updateMasterNoteReminderStatus(`No se pudo guardar el recordatorio: ${error.message}`, true);
-            }
-        });
-        campaignReminderQueues.set(note.id, request);
-    }, immediate ? 0 : 500);
-    campaignReminderTimers.set(note.id, timer);
+    if (!isMasterNoteReminderEligible(note, today)) {
+        return 'Solo puedes activar el recordatorio para una fecha posterior a hoy y al día de creación de la nota.';
+    }
+    return 'Activa esta opción para que aparezca un punto rojo en el listado el día indicado.';
 }
 
 function masterNotePreview(note) {
@@ -370,7 +345,10 @@ function renderMasterNotesList() {
     list.innerHTML = notes.map(note => `
         <button type="button" class="master-note-card" data-id="${escapeCampaignHtml(note.id)}">
             <span class="master-note-card-heading">
-                <strong>${escapeCampaignHtml(note.title || 'Sin título')}</strong>
+                <span class="master-note-title-wrap">
+                    <strong>${escapeCampaignHtml(note.title || 'Sin título')}</strong>
+                    ${isMasterNoteReminderPending(note) ? '<span class="master-note-reminder-dot" role="img" aria-label="Recordatorio pendiente" title="Recordatorio pendiente"></span>' : ''}
+                </span>
                 <time>${escapeCampaignHtml(new Date(`${note.date}T12:00:00`).toLocaleDateString('es-ES'))}</time>
             </span>
             <span class="master-note-preview">${escapeCampaignHtml(masterNotePreview(note) || 'Sin contenido todavía')}</span>
