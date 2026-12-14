@@ -111,6 +111,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupTradeEvents();
     setupTradesSubscription();
 
+    // Herramientas privadas de campaña
+    setupCampaignTools();
+
     // Evento de EXP en el detalle
     document.addEventListener('click', (e) => {
         const addBtn = e.target.closest('.exp-add-btn');

@@ -70,6 +70,9 @@
             <div class="menu-section">
                 <h3 class="menu-section-title">Pokémon</h3>
                 <button id="healAllBtn" class="menu-btn" title="Poner la vida de todos al máximo">💊 Curar todos</button>
+                <button id="sideMasterBtn" class="menu-btn campaign-feature" hidden>📝 Notas del máster</button>
+                <button id="sideEncountersBtn" class="menu-btn campaign-feature" hidden>📍 Encuentros</button>
+                <button id="sideBattleBtn" class="menu-btn campaign-feature" hidden>⚔️ Batalla</button>
                 <details class="menu-disclosure">
                     <summary>🔄 Intercambios</summary>
                     <button id="sideTradeBtn" class="menu-btn" title="Intercambiar Pokémon">Crear solicitud</button>
@@ -472,6 +475,80 @@
     </div>
   </div>
 </dialog>
+
+<!-- Herramientas privadas de campaña -->
+<dialog id="masterNotesDialog" class="campaign-dialog">
+  <div class="modal">
+    <header>
+      <h2 style="margin:0;font-size:18px">Notas del máster</h2>
+      <div class="spacer"></div>
+      <button id="closeMasterNotes" type="button" class="btn">Cerrar</button>
+    </header>
+    <div class="content">
+      <textarea id="masterNotesText" class="campaign-textarea" placeholder="Notas privadas de la campaña..."></textarea>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="encountersDialog" class="campaign-dialog">
+  <div class="modal">
+    <header>
+      <h2 style="margin:0;font-size:18px">Encuentros</h2>
+      <div class="spacer"></div>
+      <button id="closeEncounters" type="button" class="btn">Cerrar</button>
+    </header>
+    <div class="content">
+      <div class="encounter-form">
+        <input id="encounterName" type="text" placeholder="Nombre o lugar" />
+        <select id="encounterOutcome">
+          <option value="pending">Pendiente</option>
+          <option value="won">Resuelto</option>
+          <option value="escaped">Escapó</option>
+          <option value="captured">Capturado</option>
+        </select>
+        <input id="encounterNotes" type="text" placeholder="Notas" />
+        <button id="addEncounterBtn" type="button" class="btn btn-primary">Añadir encuentro</button>
+      </div>
+      <div id="encounterList" class="encounter-list"></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="battleDialog" class="campaign-dialog battle-dialog">
+  <div class="modal battle-modal">
+    <header>
+      <h2 style="margin:0;font-size:18px">Batalla</h2>
+      <div class="spacer"></div>
+      <button id="clearBattleBtn" type="button" class="btn danger">Limpiar</button>
+      <button id="closeBattle" type="button" class="btn">Cerrar</button>
+    </header>
+    <div class="content battle-content">
+      <div class="battle-add">
+        <select id="battleSide">
+          <option value="ally">Aliado</option>
+          <option value="enemy">Enemigo</option>
+        </select>
+        <select id="battlePokemonSelect" aria-label="Pokémon propio"></select>
+        <input id="battleEnemyName" type="text" placeholder="Nombre del enemigo" hidden />
+        <input id="battleEnemySpeed" type="number" min="0" value="0" placeholder="Velocidad" hidden />
+        <input id="battleSpeedRoll" type="number" value="0" placeholder="Dado de velocidad" />
+        <button id="addBattleParticipant" type="button" class="btn btn-primary">Añadir</button>
+      </div>
+      <div id="battleOrder" class="battle-order"></div>
+      <div class="battle-columns">
+        <section>
+          <h3>Aliados</h3>
+          <div id="battleAllies" class="battle-team"></div>
+        </section>
+        <section>
+          <h3>Enemigos</h3>
+          <div id="battleEnemies" class="battle-team"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <script src="items.api.js"></script>
@@ -499,6 +576,7 @@
 <script src="js/trades.js"></script>
 <script src="js/auth-cloud.js"></script>
 <script src="js/file-handling.js"></script>
+<script src="js/campaign-tools.js"></script>
 <script src="js/init.js"></script>
 <script src="js/script.js"></script>
 
