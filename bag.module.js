@@ -25,6 +25,7 @@
 
   function createEmptyBag() {
     return {
+      wallet: [],
       pockets: {
         pokeballs: {},
         medicine: {},
@@ -99,6 +100,16 @@
     try {
       const b = typeof raw === 'string' ? JSON.parse(raw) : raw;
       if (!b || typeof b !== 'object' || !b.pockets) return fresh;
+      if (Array.isArray(b.wallet)) {
+        let balance = 0;
+        for (const entry of b.wallet) {
+          if (!Number.isSafeInteger(entry?.amount) || !entry.amount ||
+              !Number.isSafeInteger(balance + entry.amount) ||
+              !Number.isFinite(entry.date) || !Number.isFinite(new Date(entry.date).getTime())) continue;
+          balance += entry.amount;
+          fresh.wallet.push({ amount: entry.amount, date: entry.date, name: String(entry.name || '').slice(0, 80) });
+        }
+      }
 
       for (const [sourcePocket, dict] of Object.entries(b.pockets || {})) {
         if (!dict || typeof dict !== 'object') continue;
@@ -130,10 +141,11 @@
     try {
       localStorage.setItem(bagStorageKey(), JSON.stringify(state));
       window.dispatchEvent(new CustomEvent('bag:saved'));
-    } catch (_e) {}
+      return true;
+    } catch (_e) { return false; }
   }
 
-  /** @type {{ pockets: Record<string, Record<string, ItemPack>> }} */
+  /** @type {{ pockets: Record<string, Record<string, ItemPack>>, wallet: Array<{amount:number, name:string, date:number}> }} */
   let bag = loadBagFromStorage();
   let activePocket = (() => {
     try {
@@ -152,10 +164,11 @@
   function getState() { return bag; }
 
   const notify = () => {
+    if (!saveBagToStorage(getState())) return false;
     try {
-      saveBagToStorage(getState());
       _onChange && _onChange(getState());
     } catch (_e) {}
+    return true;
   };
 
   function rememberPocket() {
@@ -542,6 +555,7 @@
   }
 
   function currentTitle() {
+    if (viewMode === 'wallet') return 'Mochila · Monedero';
     if (viewMode === 'add') return 'Mochila · Añadir objeto';
     if (viewMode === 'custom-create') return 'Mochila · Crear custom';
     return `Mochila · ${POCKET_META[activePocket].title}`;
@@ -558,7 +572,7 @@
     tabs.innerHTML = POCKET_KEYS.map(key => {
       const meta = POCKET_META[key];
       const n = count(bag.pockets[key] || {});
-      const isActive = key === activePocket;
+      const isActive = viewMode !== 'wallet' && key === activePocket;
       return `<button type="button" class="bag-tab ${isActive ? 'active' : ''}" data-pocket="${key}" aria-current="${isActive}" title="${attr(meta.title)}" aria-label="${attr(`${meta.title}, ${n} objetos`)}">
         <img src="${attr(meta.icon)}" alt="" />
         <span class="count">${n}</span>
@@ -883,6 +897,71 @@
     $('#bagContent .bag-back')?.focus({ preventScroll: true });
   }
 
+  const money = new Intl.NumberFormat('es-ES', { useGrouping: true });
+  const movementDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
+
+  function walletBalance() {
+    return bag.wallet.reduce((sum, entry) => sum + entry.amount, 0);
+  }
+
+  function renderWallet(content) {
+    const balance = walletBalance();
+    const history = bag.wallet.slice().reverse().map(({ amount, name, date }) => `
+      <li>
+        <div><strong>${escapeHtml(name || (amount > 0 ? 'Ingreso' : 'Gasto'))}</strong>
+          <small>${movementDate.format(date)}</small>
+        </div>
+        <b class="${amount > 0 ? 'wallet-plus' : 'wallet-minus'}">${amount > 0 ? '+' : ''}${money.format(amount)} ₽</b>
+      </li>`).join('');
+    content.innerHTML = `
+      <section class="bag-wallet">
+        <div class="wallet-heading">
+          <button type="button" class="btn" id="walletBack">← Volver</button>
+          <div>Saldo actual<output aria-live="polite">${money.format(balance)} ₽</output></div>
+        </div>
+        <form id="walletForm">
+          <label>Concepto (opcional)
+            <input type="text" name="concept" maxlength="80" placeholder="Ej. Compra de pociones">
+          </label>
+          <label>Cantidad
+            <input type="text" name="amount" inputmode="numeric" pattern="[0-9]+" required placeholder="0" autocomplete="off">
+          </label>
+          <button class="btn wallet-plus" type="submit" value="add">+ Sumar</button>
+          <button class="btn wallet-minus" type="submit" value="subtract">− Restar</button>
+          <div role="alert"></div>
+        </form>
+        <h3>Historial</h3>
+        ${history ? `<ul>${history}</ul>` : '<p class="muted">Aquí aparecerán tus ingresos y gastos.</p>'}
+      </section>`;
+    $('#walletBack').onclick = () => {
+      showPocket();
+      $('#bagWallet').focus({ preventScroll: true });
+    };
+    const form = $('#walletForm');
+    form.onsubmit = event => {
+      event.preventDefault();
+      const error = form.querySelector('[role="alert"]');
+      const value = Number(form.elements.amount.value);
+      if (!Number.isSafeInteger(value) || value <= 0) {
+        error.textContent = 'Introduce una cantidad entera mayor que cero.';
+        return;
+      }
+      const amount = event.submitter?.value === 'subtract' ? -value : value;
+      if (!Number.isSafeInteger(balance + amount)) {
+        error.textContent = 'La cantidad supera el límite del monedero.';
+        return;
+      }
+      bag.wallet.push({ amount, name: form.elements.concept.value.trim(), date: Date.now() });
+      if (!notify()) {
+        bag.wallet.pop();
+        error.textContent = 'No se pudo guardar el movimiento. Comprueba el espacio disponible.';
+        return;
+      }
+      render();
+      $('#walletBack').focus({ preventScroll: true });
+    };
+  }
+
   function render({ reopening = false } = {}) {
     const content = $content();
     const scroll = $scroll();
@@ -901,6 +980,13 @@
     const actions = $actions();
     if (actions) actions.hidden = viewMode !== 'list';
     if (viewMode !== 'list') scroll.scrollTop = 0;
+
+    if (viewMode === 'wallet') {
+      renderWallet(content);
+      return;
+    }
+    const wallet = $('#bagWallet');
+    if (wallet) wallet.textContent = `Monedero · ${money.format(walletBalance())} ₽`;
 
     if (detail) {
       content.innerHTML = renderDetailView(detail);
@@ -939,6 +1025,12 @@
     bag = loadBagFromStorage();
     const dialog = $('#bagDialog');
     const options = $addOptions();
+    const wallet = $('#bagWallet');
+    if (wallet) wallet.onclick = () => {
+      viewMode = 'wallet';
+      render();
+      $('#walletBack').focus({ preventScroll: true });
+    };
     const close = $('#closeBag');
     if (close) close.onclick = () => dialog?.close();
     const add = $('#openBagAddBtn');

@@ -119,6 +119,7 @@ function setupAuthStateListener() {
 }
 
 function hasBagData(bagState) {
+    if (bagState?.wallet?.length) return true;
     const pockets = bagState?.pockets || {};
     return Object.values(pockets).some(dict => Object.keys(dict || {}).length > 0);
 }
