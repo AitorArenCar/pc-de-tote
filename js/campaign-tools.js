@@ -541,15 +541,15 @@ function battleOwnedParticipant(roomId, participantId, pokemonId) {
         participant.ownerUserId === campaignUserKey);
 }
 
-async function changeBattlePokemonStatStage(roomId, participantId, pokemonId, stat, delta) {
-    if (!BATTLE_STAGE_STATS.includes(stat) || ![-1, 1].includes(delta)) return;
+async function changeBattlePokemonStatModifier(roomId, participantId, pokemonId, stat, delta) {
+    if (!BATTLE_MODIFIABLE_STATS.includes(stat) || ![-1, 1].includes(delta)) return;
     if (!battleOwnedParticipant(roomId, participantId, pokemonId)) {
         throw new Error('Este Pokémon ya no está en la sala.');
     }
 
-    const currentStage = battlePokemonStatStages(activeBattleRoom, participantId, pokemonId)[stat];
+    const currentModifier = battlePokemonStatModifiers(activeBattleRoom, participantId, pokemonId)[stat];
     const updatedRoom = await window.Supa.setCampaignBattleStatStage(
-        roomId, participantId, pokemonId, stat, currentStage, currentStage + delta
+        roomId, participantId, pokemonId, stat, currentModifier, currentModifier + delta
     );
     applyBattleRoomUpdate(updatedRoom);
 }
@@ -771,8 +771,7 @@ function renderBattleRoom() {
        const pokemon = participant.ownerUserId === campaignUserKey
            ? db.find(entry => entry.id === participant.pokemonId)
            : null;
-       const speedStage = participant.speedStage;
-       const speedModifier = speedStage ? `Etapa ${speedStage > 0 ? '+' : ''}${speedStage}` : '';
+       const speedModifier = participant.speedModifier ? formatBattleStatModifier(participant.speedModifier) : '';
        const speedHtml = `
            <span class="battle-card-speed" aria-label="Velocidad total ${Number(participant.total || 0)}; estadística ${Number(participant.speed || 0)} más dado ${Number(participant.roll || 0)}">
                <strong>${Number(participant.total || 0)}</strong>
@@ -821,10 +820,10 @@ function renderBattleRoom() {
            };
            const roomId = activeBattleRoom.id;
            const detailOptions = {
-               getStatStages: pokemonId => battleOwnedParticipant(roomId, participant.id, pokemonId)
-                   ? battlePokemonStatStages(activeBattleRoom, participant.id, pokemonId)
+               getStatModifiers: pokemonId => battleOwnedParticipant(roomId, participant.id, pokemonId)
+                   ? battlePokemonStatModifiers(activeBattleRoom, participant.id, pokemonId)
                    : {},
-               onStatStageChange: (stat, delta, pokemonId) => changeBattlePokemonStatStage(
+               onStatModifierChange: (stat, delta, pokemonId) => changeBattlePokemonStatModifier(
                    roomId, participant.id, pokemonId, stat, delta
                ),
                getBattleReplacementOptions: () => {
@@ -961,7 +960,7 @@ function applyBattleRoomUpdate(room) {
     };
     renderBattleRoom();
     document.querySelector('#detailDialog[open] .pokemon-stats-block')
-        ?.dispatchEvent(new Event('battle-stat-stages-change'));
+        ?.dispatchEvent(new Event('battle-stat-modifiers-change'));
 }
 
 async function handleCampaignBattleEvent(payload) {

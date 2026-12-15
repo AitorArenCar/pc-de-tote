@@ -162,9 +162,9 @@ async function showDetails(p, options = {}) {
     const gender = { male: 'Macho', female: 'Hembra' }[p.gender] || 'Desconocido';
     const heldItemName = escapeHtml(p.heldItem?.nameEs || '—');
     const battle = options.battle;
-    const hasStages = typeof battle?.getStatStages === 'function';
-    const canAdjustStages = typeof battle?.onStatStageChange === 'function';
-    const readStages = () => hasStages ? battle.getStatStages(p.id) || {} : undefined;
+    const hasModifiers = typeof battle?.getStatModifiers === 'function';
+    const canAdjustModifiers = typeof battle?.onStatModifierChange === 'function';
+    const readModifiers = () => hasModifiers ? battle.getStatModifiers(p.id) || {} : undefined;
 
     const rows = statOrder().map(id => {
         const v = p.stats?.[id] ?? 0;
@@ -176,16 +176,16 @@ async function showDetails(p, options = {}) {
             (id === 'spa' && natDown === 'special-attack') || (id === 'spd' && natDown === 'special-defense') ||
             (id === 'spe' && natDown === 'speed');
         const nature = `${plus ? '<span class="plus">+</span>' : ''}${minus ? '<span class="minus">–</span>' : ''}`;
-        if (!hasStages || !BATTLE_STAGE_STATS.includes(id)) {
+        if (!hasModifiers || !BATTLE_MODIFIABLE_STATS.includes(id)) {
             return `<span class="stat-badge">${label}: <strong>${escapeHtml(v)}</strong> ${nature}</span>`;
         }
 
         return `<span class="stat-badge" data-battle-stat="${id}">
           <span>${label}: <strong data-stat-value>${escapeHtml(v)}</strong> ${nature}</span>
           <span class="battle-stat-adjust">
-            ${canAdjustStages ? `<button class="btn" type="button" data-stat-delta="-1" aria-label="Bajar etapa de ${label}">−</button>` : ''}
-            <span class="muted battle-stat-stage" aria-live="polite">Etapa 0</span>
-            ${canAdjustStages ? `<button class="btn" type="button" data-stat-delta="1" aria-label="Subir etapa de ${label}">＋</button>` : ''}
+            ${canAdjustModifiers ? `<button class="btn" type="button" data-stat-delta="-1" aria-label="Reducir ${label} en 1">−</button>` : ''}
+            <span class="muted battle-stat-modifier" aria-live="polite">0</span>
+            ${canAdjustModifiers ? `<button class="btn" type="button" data-stat-delta="1" aria-label="Aumentar ${label} en 1">＋</button>` : ''}
           </span>
         </span>`;
     }).join('');
@@ -221,8 +221,8 @@ async function showDetails(p, options = {}) {
     <section id="pokemonSummaryPanel" class="pokemon-summary-sections" role="tabpanel" aria-labelledby="pokemonSummaryTab">
         <section class="pokemon-section pokemon-summary-block pokemon-stats-block">
           <h3>Estadísticas</h3>
-          <div class="pokemon-section-body detail-stats${hasStages ? ' detail-battle-stats' : ''}">${rows}</div>
-          ${canAdjustStages && hasStages ? '<p class="small battle-stat-error" role="status" hidden></p>' : ''}
+          <div class="pokemon-section-body detail-stats${hasModifiers ? ' detail-battle-stats' : ''}">${rows}</div>
+          ${canAdjustModifiers && hasModifiers ? '<p class="small battle-stat-error" role="status" hidden></p>' : ''}
         </section>
         <section class="pokemon-section pokemon-summary-block">
           <h3>Naturaleza y habilidad</h3>
@@ -282,9 +282,9 @@ async function showDetails(p, options = {}) {
 
     setupPokemonLinks(p, $detailContent, options);
     setupBattleDetailControls(p, battle);
-    const refreshDamage = setupPokemonDetailTabs($detailContent, panels, p, readStages);
-    if (hasStages) {
-        setupBattleDetailStats(p, panels.querySelector('.pokemon-stats-block'), battle, readStages, refreshDamage);
+    const refreshDamage = setupPokemonDetailTabs($detailContent, panels, p, readModifiers);
+    if (hasModifiers) {
+        setupBattleDetailStats(p, panels.querySelector('.pokemon-stats-block'), battle, readModifiers, refreshDamage);
     }
     if (p.teraType && Object.hasOwn(TYPE_META, p.teraType)) {
         const label = document.createElement('label');
@@ -481,24 +481,23 @@ function setupPokemonDescription(root, selector, loadHtml) {
     };
 }
 
-function setupBattleDetailStats(p, section, battle, readStages, refreshDamage) {
+function setupBattleDetailStats(p, section, battle, readModifiers, refreshDamage) {
     const status = section.querySelector('.battle-stat-error');
     const rows = Array.from(section.querySelectorAll('[data-battle-stat]'), node => ({
         stat: node.dataset.battleStat,
         value: node.querySelector('[data-stat-value]'),
-        stage: node.querySelector('.battle-stat-stage'),
+        modifier: node.querySelector('.battle-stat-modifier'),
         controls: node.querySelectorAll('[data-stat-delta]')
     }));
     let saving = false;
 
     function refresh() {
-        const stages = readStages();
-        const pokemon = battleEffectivePokemon(p, stages);
+        const modifiers = readModifiers();
+        const pokemon = battleEffectivePokemon(p, modifiers);
         for (const row of rows) {
-            const stage = battleStatStage(stages[row.stat]);
-            const label = `Etapa ${stage > 0 ? '+' : ''}${stage}`;
+            const label = formatBattleStatModifier(modifiers[row.stat]);
             row.value.textContent = pokemon.stats?.[row.stat] ?? 0;
-            if (row.stage.textContent !== label) row.stage.textContent = label;
+            if (row.modifier.textContent !== label) row.modifier.textContent = label;
             for (const button of row.controls) {
                 button.disabled = saving;
             }
@@ -506,7 +505,7 @@ function setupBattleDetailStats(p, section, battle, readStages, refreshDamage) {
         refreshDamage();
     }
 
-    section.addEventListener('battle-stat-stages-change', refresh);
+    section.addEventListener('battle-stat-modifiers-change', refresh);
     section.addEventListener('click', async event => {
         const button = event.target.closest('button[data-stat-delta]');
         if (!button || button.disabled || saving) return;
@@ -515,9 +514,9 @@ function setupBattleDetailStats(p, section, battle, readStages, refreshDamage) {
         saving = true;
         refresh();
         try {
-            await battle.onStatStageChange(stat, Number(button.dataset.statDelta), p.id);
+            await battle.onStatModifierChange(stat, Number(button.dataset.statDelta), p.id);
         } catch (error) {
-            status.textContent = error?.message || 'No se pudo actualizar la etapa.';
+            status.textContent = error?.message || 'No se pudo ajustar la estadística.';
             status.hidden = false;
         } finally {
             saving = false;
@@ -527,7 +526,7 @@ function setupBattleDetailStats(p, section, battle, readStages, refreshDamage) {
     refresh();
 }
 
-function setupPokemonDetailTabs(content, panels, p, readStages) {
+function setupPokemonDetailTabs(content, panels, p, readModifiers) {
     const tabList = content.querySelector('.pokemon-detail-tabs');
     const tabs = Array.from(tabList.querySelectorAll('[role=tab]'));
     const initialTab = ($detailDialog.open && tabs.find(tab => tab.getAttribute('aria-selected') === 'true')) || tabs[0];
@@ -561,7 +560,7 @@ function setupPokemonDetailTabs(content, panels, p, readStages) {
         content.scrollTop = nextScroll;
         if (tab.dataset.detailTab === 'attacks' && !movesLoaded) {
             movesLoaded = true;
-            loadPokemonDetailMoves(p, movesGrid, readStages).then(refresh => { refreshDamage = refresh; });
+            loadPokemonDetailMoves(p, movesGrid, readModifiers).then(refresh => { refreshDamage = refresh; });
         }
     }
 
@@ -682,7 +681,7 @@ function startEdit(p) {
     $dialog.querySelector('.content').scrollTop = 0;
 }
 
-async function loadPokemonDetailMoves(p, grid, readStages) {
+async function loadPokemonDetailMoves(p, grid, readModifiers) {
     const moves = p.moves || [];
     if (!moves.length) {
         grid.innerHTML = '<p class="muted">Este Pokémon no tiene ataques asignados.</p>';
@@ -717,9 +716,9 @@ async function loadPokemonDetailMoves(p, grid, readStages) {
         </article>`;
     }).join('');
 
-    function readDamageInputs() {
-        const stages = readStages();
-        return { pokemon: stages ? battleEffectivePokemon(p, stages) : p, stages };
+    function readDamagePokemon() {
+        const modifiers = readModifiers();
+        return modifiers ? battleEffectivePokemon(p, modifiers) : p;
     }
 
     const refreshDamageViews = [];
@@ -727,9 +726,9 @@ async function loadPokemonDetailMoves(p, grid, readStages) {
         const button = card.querySelector('.move-damage-btn');
         if (!button) return;
         const panel = card.querySelector('.move-damage-view');
-        const refresh = ({ pokemon, stages }) => {
+        const refresh = pokemon => {
             if (!panel.hidden) {
-                try { panel.innerHTML = renderMoveDamage(pokemon, packs[index], stages); }
+                try { panel.innerHTML = renderMoveDamage(pokemon, packs[index]); }
                 catch (error) {
                     console.warn('Error calculando daño:', error);
                     panel.textContent = 'No se pudo calcular el daño.';
@@ -740,17 +739,17 @@ async function loadPokemonDetailMoves(p, grid, readStages) {
         button.onclick = () => {
             panel.hidden = !panel.hidden;
             button.setAttribute('aria-expanded', String(!panel.hidden));
-            if (!panel.hidden) refresh(readDamageInputs());
+            if (!panel.hidden) refresh(readDamagePokemon());
         };
     });
     return () => {
-        const inputs = readDamageInputs();
-        for (const refresh of refreshDamageViews) refresh(inputs);
+        const pokemon = readDamagePokemon();
+        for (const refresh of refreshDamageViews) refresh(pokemon);
     };
 }
 
-function renderMoveDamage(p, move, stages) {
-    const info = calculateMoveDamage(p, move, stages);
+function renderMoveDamage(p, move) {
+    const info = calculateMoveDamage(p, move);
     const stab = calculateStab(p, move);
     const columns = { daño: 'Daño', nivel: 'Nivel', stacks: 'Estacks', rango: 'Rango', min: 'Mín',
         max: 'Máx', promedio: 'Promedio', condicion: 'Condición', estimado: 'Estimado', 'stat+stab': 'Daño total' };

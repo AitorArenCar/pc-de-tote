@@ -1,36 +1,37 @@
-const BATTLE_STAGE_STATS = ['atk', 'def', 'spa', 'spd', 'spe'];
+const BATTLE_MODIFIABLE_STATS = ['atk', 'def', 'spa', 'spd', 'spe'];
 
-function battleStatStage(value) {
-    const stage = Number(value);
-    return Number.isSafeInteger(stage) ? stage : 0;
+function battleStatModifier(value) {
+    const modifier = Number(value);
+    return Number.isSafeInteger(modifier) ? modifier : 0;
 }
 
-function battleEffectiveStat(baseValue, stageValue) {
+function formatBattleStatModifier(value) {
+    if (value > 0) return `+${value}`;
+    if (value < 0) return `−${Math.abs(value)}`;
+    return '0';
+}
+
+function battleEffectiveStat(baseValue, modifier) {
     const base = Number(baseValue);
-    if (!Number.isFinite(base)) return 0;
-    const stage = battleStatStage(stageValue);
-    if (!stage) return base;
-    return Math.max(base > 0 ? 1 : 0, Math.floor(
-        stage > 0 ? base * (2 + stage) / 2 : base * 2 / (2 - stage)
-    ));
+    return (Number.isFinite(base) ? base : 0) + battleStatModifier(modifier);
 }
 
-function battleEffectivePokemon(pokemon, stages) {
+function battleEffectivePokemon(pokemon, modifiers) {
     const stats = { ...pokemon.stats };
-    for (const stat of BATTLE_STAGE_STATS) {
-        stats[stat] = battleEffectiveStat(stats[stat], stages?.[stat]);
+    for (const stat of BATTLE_MODIFIABLE_STATS) {
+        stats[stat] = battleEffectiveStat(stats[stat], modifiers?.[stat]);
     }
     return { ...pokemon, stats };
 }
 
-function battlePokemonStatStages(room, participantId, pokemonId) {
-    const stages = room?.data?.statStages?.[participantId]?.[pokemonId];
-    return Object.fromEntries(BATTLE_STAGE_STATS.map(stat => [stat, battleStatStage(stages?.[stat])]));
+function battlePokemonStatModifiers(room, participantId, pokemonId) {
+    const modifiers = room?.data?.statStages?.[participantId]?.[pokemonId];
+    return Object.fromEntries(BATTLE_MODIFIABLE_STATS.map(stat => [stat, battleStatModifier(modifiers?.[stat])]));
 }
 
 function battleParticipantWithEffectiveSpeed(participant, room) {
-    const stage = battlePokemonStatStages(room, participant.id, participant.pokemonId).spe;
-    if (!stage) return participant;
-    const speed = battleEffectiveStat(participant.speed, stage);
-    return { ...participant, speed, total: speed + Number(participant.roll || 0), speedStage: stage };
+    const speedModifier = battlePokemonStatModifiers(room, participant.id, participant.pokemonId).spe;
+    if (!speedModifier) return participant;
+    const speed = battleEffectiveStat(participant.speed, speedModifier);
+    return { ...participant, speed, total: speed + Number(participant.roll || 0), speedModifier };
 }

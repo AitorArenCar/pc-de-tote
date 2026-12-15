@@ -265,8 +265,8 @@
     padding: 0;
 }
 
-.battle-stat-stage {
-    min-width: 48px;
+.battle-stat-modifier {
+    min-width: 36px;
     text-align: center;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
