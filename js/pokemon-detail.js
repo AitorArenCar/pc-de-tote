@@ -297,7 +297,7 @@ async function showDetails(p, options = {}) {
         toggle.addEventListener('change', () => {
             setPokemonTeraActive(p, toggle.checked);
             toggle.checked = !!p.teraActive;
-            $detailContent.querySelectorAll('.move-damage-btn[aria-expanded=true]').forEach(button => button.click());
+            refreshDamage();
         });
     }
 
@@ -536,6 +536,8 @@ function setupPokemonDetailTabs(content, panels, p, readModifiers) {
     let movesLoaded = false;
     let refreshDamage;
 
+    movesGrid.addEventListener('pokemon-level-change', () => refreshDamage?.());
+
     function select(tab) {
         if (activeTab === tab) return;
         const currentScroll = content.scrollTop;
@@ -695,7 +697,6 @@ async function loadPokemonDetailMoves(p, grid, readModifiers) {
         const background = meta.bg || 'rgba(255,255,255,.06)';
         const color = meta.fg || '#e6eefb';
         const pp = move?.pp > 5 ? 'inf' : move?.pp ?? '—';
-        const damage = move ? calcDamageTier(move.power) : '—';
         return `
         <article class="move-card">
           <header style="background:${background};color:${color}">
@@ -706,61 +707,58 @@ async function loadPokemonDetailMoves(p, grid, readModifiers) {
             <div class="move-desc">${escapeHtml(move?.descEs || 'Sin datos.')}${move?.effectInfo ? ` - <b>${escapeHtml(move.effectInfo)}</b>` : ''}</div>
             <div class="move-meta">
               <div><b>PP:</b> ${pp}</div>
-              <div><b>Daño:</b> ${damage}</div>
+              <div><b>Daño:</b> <strong data-move-damage aria-live="polite">—</strong></div>
               <div><b>Tipo de daño:</b> ${escapeHtml(move?.classEs || '—')}</div>
               <div><b>Precisión:</b> ${escapeHtml(move?.accuracy ?? '—')}</div>
             </div>
-            ${move ? `<button class="btn move-damage-btn" type="button" aria-expanded="false" aria-controls="pokemonDamage${index}">Calcular daño</button>
-            <div id="pokemonDamage${index}" class="pokemon-info-description move-damage-view" hidden></div>` : ''}
+            <div class="pokemon-info-description move-damage-view" hidden></div>
           </div>
         </article>`;
     }).join('');
 
-    function readDamagePokemon() {
+    const damageViews = Array.from(grid.querySelectorAll('.move-card'), (card, index) => ({
+        move: packs[index],
+        amount: card.querySelector('[data-move-damage]'),
+        details: card.querySelector('.move-damage-view')
+    }));
+
+    function refreshDamage() {
         const modifiers = readModifiers();
-        return modifiers ? battleEffectivePokemon(p, modifiers) : p;
+        const pokemon = modifiers ? battleEffectivePokemon(p, modifiers) : p;
+        for (const { move, amount, details } of damageViews) {
+            try {
+                const info = calculateMoveDamage(pokemon, move);
+                const hasDamage = Number.isFinite(info.damage);
+                const label = hasDamage ? String(info.damage)
+                    : move?.class === 'status' ? 'Sin daño'
+                    : info.isVariablePower ? 'Variable' : '—';
+                if (amount.textContent !== label) amount.textContent = label;
+                amount.classList.toggle('move-total-damage', hasDamage);
+                details.hidden = !info.isVariablePower || (hasDamage && !info.table?.length);
+                if (!details.hidden) details.innerHTML = renderVariableMoveDamage(info);
+            } catch (error) {
+                console.warn('Error calculando daño:', error);
+                amount.textContent = '—';
+                amount.classList.remove('move-total-damage');
+                details.textContent = 'No se pudo calcular el daño.';
+                details.hidden = false;
+            }
+        }
     }
 
-    const refreshDamageViews = [];
-    grid.querySelectorAll('.move-card').forEach((card, index) => {
-        const button = card.querySelector('.move-damage-btn');
-        if (!button) return;
-        const panel = card.querySelector('.move-damage-view');
-        const refresh = pokemon => {
-            if (!panel.hidden) {
-                try { panel.innerHTML = renderMoveDamage(pokemon, packs[index]); }
-                catch (error) {
-                    console.warn('Error calculando daño:', error);
-                    panel.textContent = 'No se pudo calcular el daño.';
-                }
-            }
-        };
-        refreshDamageViews.push(refresh);
-        button.onclick = () => {
-            panel.hidden = !panel.hidden;
-            button.setAttribute('aria-expanded', String(!panel.hidden));
-            if (!panel.hidden) refresh(readDamagePokemon());
-        };
-    });
-    return () => {
-        const pokemon = readDamagePokemon();
-        for (const refresh of refreshDamageViews) refresh(pokemon);
-    };
+    refreshDamage();
+    return refreshDamage;
 }
 
-function renderMoveDamage(p, move) {
-    const info = calculateMoveDamage(p, move);
-    const stab = calculateStab(p, move);
+function renderVariableMoveDamage(info) {
     const columns = { daño: 'Daño', nivel: 'Nivel', stacks: 'Estacks', rango: 'Rango', min: 'Mín',
         max: 'Máx', promedio: 'Promedio', condicion: 'Condición', estimado: 'Estimado', 'stat+stab': 'Daño total' };
-    const table = info.isVariablePower && info.table?.length
+    const table = info.table?.length
         ? `<table><thead><tr>${Object.keys(info.table[0]).map(key => `<th scope="col">${escapeHtml(columns[key] || key)}</th>`).join('')}</tr></thead>
            <tbody>${info.table.map(row => `<tr>${Object.values(row).map(value => `<td>${escapeHtml(value)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
         : '';
     return `
-        ${info.damage === null || table ? '' : `<strong class="move-total-damage">${info.damage} de daño</strong>`}
         <div>${escapeHtml(info.description)}</div>
         ${table}
-        ${info.note ? `<small><em>${escapeHtml(info.note)}</em></small>` : ''}
-        ${stab.applied ? `<div><small>${escapeHtml(stab.text)}</small></div>` : ''}`;
+        ${info.note ? `<small><em>${escapeHtml(info.note)}</em></small>` : ''}`;
 }

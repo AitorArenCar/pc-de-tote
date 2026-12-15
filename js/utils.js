@@ -183,6 +183,7 @@ function refreshDetailInline(p) {
     refreshHpUI(p, root);
 
     updateExpUI(p.id, p);
+    root.querySelector('.moves-grid')?.dispatchEvent(new Event('pokemon-level-change'));
 }
 
 // Refresca grid inline

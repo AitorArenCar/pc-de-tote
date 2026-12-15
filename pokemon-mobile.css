@@ -330,11 +330,6 @@
     margin-inline-start: auto;
 }
 
-.move-damage-btn {
-    justify-self: start;
-    min-height: 44px;
-}
-
 .move-damage-view {
     font-size: 12px;
 }
