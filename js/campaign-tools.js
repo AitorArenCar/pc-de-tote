@@ -104,11 +104,11 @@ function setupCampaignTools() {
 
     closeMaster?.addEventListener('click', () => document.getElementById('masterNotesDialog')?.close());
     closeBattle?.addEventListener('click', () => document.getElementById('battleDialog')?.close());
-    document.getElementById('battleDialog')?.addEventListener('close', () => {
+    document.getElementById('battleDialog')?.addEventListener('close', event => {
         const returnTo = battleReturnTo;
         battleReturnTo = null;
         resetCampaignBattleSession();
-        returnTo?.();
+        if (event.currentTarget.returnValue !== 'mobile-navigation') returnTo?.();
     });
     document.getElementById('detailDialog')?.addEventListener('close', () => {
         if (!editMode) refreshBattleDetailParticipant();

@@ -122,14 +122,14 @@ function showTeamList(restore = {}) {
             const pokemon = db.find(p => String(p.id) === button.dataset.id);
             if (!pokemon) return;
             const returnState = { id: button.dataset.id, scrollTop: scrollRegion.scrollTop };
-            function returnToTeam() {
+            function returnToTeam(event) {
                 delete $detailDialog.dataset.origin;
-                showTeamList(returnState);
+                if (event.currentTarget.returnValue !== 'mobile-navigation') showTeamList(returnState);
             }
             $detailDialog.dataset.origin = 'team';
-            $detailDialog.addEventListener('close', () => {
+            $detailDialog.addEventListener('close', event => {
                 if ($dialog.open) $dialog.addEventListener('close', returnToTeam, { once: true });
-                else returnToTeam();
+                else returnToTeam(event);
             }, { once: true });
             $teamDialog.close();
             showDetails(pokemon);

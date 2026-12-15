@@ -346,13 +346,13 @@ function setupTradeEvents() {
         resetTradeState();
         const returnTo = tradeEditorReturnTo;
         tradeEditorReturnTo = null;
-        returnTo?.($tradeInitDialog.returnValue);
+        if ($tradeInitDialog.returnValue !== 'mobile-navigation') returnTo?.($tradeInitDialog.returnValue);
     });
     $tradePendingDialog.addEventListener('close', () => {
         tradeListRequest += 1;
         const returnTo = tradeReturnTo;
         tradeReturnTo = null;
-        if ($tradePendingDialog.returnValue !== 'create') returnTo?.();
+        if (!['create', 'mobile-navigation'].includes($tradePendingDialog.returnValue)) returnTo?.();
     });
     tradeElement('newTradeBtn').addEventListener('click', () => {
         const tab = __activeTradeTab;

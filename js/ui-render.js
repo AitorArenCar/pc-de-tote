@@ -245,14 +245,15 @@ function editPersonalNumber(p) {
 function openCollectionDetail(p) {
     if ($detailDialog.open) return;
     const scrollTop = window.scrollY;
-    function restoreCollectionPosition() {
+    function restoreCollectionPosition(event) {
+        if (event.currentTarget.returnValue === 'mobile-navigation') return;
         const card = Array.from($grid.children).find(entry => entry.dataset.pid === String(p.id));
         card?.focus({ preventScroll: true });
         window.scrollTo(0, scrollTop);
     }
-    $detailDialog.addEventListener('close', () => {
+    $detailDialog.addEventListener('close', event => {
         if ($dialog.open) $dialog.addEventListener('close', restoreCollectionPosition, { once: true });
-        else restoreCollectionPosition();
+        else restoreCollectionPosition(event);
     }, { once: true });
     showDetails(p);
 }
