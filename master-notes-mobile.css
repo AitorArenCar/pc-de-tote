@@ -1,0 +1,135 @@
+#masterNotesDialog > .modal {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: calc(100dvh - 16px);
+}
+
+#masterNotesDialog .master-notes-view {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  scroll-padding-block: 12px;
+}
+
+#masterNotesDialog [hidden] {
+  display: none;
+}
+
+#masterNotesDialog header {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+#masterNotesTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 18px;
+}
+
+#masterNotesDialog .btn {
+  box-sizing: border-box;
+  min-height: 44px;
+}
+
+#masterNotesDialog .master-notes-list-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) max-content;
+  align-items: end;
+}
+
+#masterNotesDialog .master-notes-list {
+  max-height: none;
+  overflow: visible;
+}
+
+#masterNotesDialog .master-note-card-heading time {
+  white-space: nowrap;
+}
+
+.master-notes-list-controls label,
+.master-note-title-field,
+.master-note-date-field {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+#masterNotesDialog input[type="date"],
+#masterNoteTitle {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+}
+
+#masterNotesDialog input[type="date"] {
+  min-height: 44px;
+  padding: 8px;
+  color: inherit;
+  color-scheme: dark;
+  background: #0b1330;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 12px;
+}
+
+#masterNotesDialog .master-note-editor-controls {
+  align-items: flex-start;
+  margin-block: 8px;
+}
+
+#masterNotesDialog .master-note-editor-controls details[open] {
+  flex: 1 1 100%;
+}
+
+#masterNotesDialog .master-note-editor-controls summary {
+  width: fit-content;
+  line-height: 22px;
+}
+
+.master-note-options-panel {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 12px;
+}
+
+.master-note-date-field {
+  width: min(100%, 12rem);
+}
+
+#masterNotesDialog #masterNoteText-visual {
+  min-height: max(10rem, 55dvh);
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  #masterNotesDialog > .modal {
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top));
+  }
+
+  #masterNotesDialog header {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  #masterNotesTitle {
+    font-size: clamp(14px, 4vw, 18px);
+  }
+
+  #masterNotesDialog header .btn {
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+
+  #masterNotesDialog .master-notes-view {
+    padding-inline: 10px;
+  }
+
+  #masterNotesDialog input[type="date"],
+  #masterNoteTitle,
+  #masterNotesDialog .rich-editor {
+    font-size: 16px;
+  }
+}

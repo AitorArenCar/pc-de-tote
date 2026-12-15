@@ -10,6 +10,7 @@ let battleSetupRoomId = '';
 let battleSetupOpen = false;
 let battleDetailContext = null;
 let selectedMasterNoteId = '';
+let masterNotesListScroll = 0;
 let campaignReminderDay = '';
 
 function campaignAccountAllowed(email) {
@@ -132,7 +133,9 @@ function setupCampaignTools() {
 function openMasterNotes() {
     if (!campaignUserKey) return;
     const dialog = document.getElementById('masterNotesDialog');
+    if (dialog.open) return;
     document.getElementById('newMasterNoteDate').value = localDateKey();
+    masterNotesListScroll = 0;
     showMasterNotesList();
     dialog.showModal();
 }
@@ -206,7 +209,7 @@ function setupMasterNotes() {
     const reminderCheckbox = document.getElementById('masterNoteReminder');
     if (!textarea || !titleInput || !dateInput) return;
 
-    RichText.attach(textarea);
+    RichText.attach(textarea, { toolbarContainer: document.getElementById('masterNoteFormat') });
     document.getElementById('newMasterNoteBtn')?.addEventListener('click', () => {
         if (!campaignUserKey || !campaignState) return;
         const now = new Date().toISOString();
@@ -224,16 +227,18 @@ function setupMasterNotes() {
         campaignState.masterNotes.unshift(note);
         saveCampaignState();
         openMasterNote(note.id);
+        titleInput.focus({ preventScroll: true });
+        titleInput.select();
     });
 
-    document.getElementById('backToMasterNotesBtn')?.addEventListener('click', showMasterNotesList);
+    document.getElementById('backToMasterNotesBtn')?.addEventListener('click', () => showMasterNotesList(true));
     document.getElementById('deleteMasterNoteBtn')?.addEventListener('click', () => {
         const note = getSelectedMasterNote();
         if (!note || !confirm('¿Eliminar esta nota?')) return;
         campaignState.masterNotes = campaignState.masterNotes.filter(entry => entry.id !== note.id);
         selectedMasterNoteId = '';
         saveCampaignState();
-        showMasterNotesList();
+        showMasterNotesList(true);
     });
 
     titleInput.addEventListener('input', saveSelectedMasterNote);
@@ -254,9 +259,16 @@ function getSelectedMasterNote() {
 function openMasterNote(noteId) {
     const note = campaignState?.masterNotes.find(entry => entry.id === noteId);
     if (!note) return;
+    const listView = document.getElementById('masterNotesListView');
+    const editorView = document.getElementById('masterNoteEditorView');
+    const back = document.getElementById('backToMasterNotesBtn');
+    masterNotesListScroll = listView.scrollTop;
     selectedMasterNoteId = note.id;
-    document.getElementById('masterNotesListView').hidden = true;
-    document.getElementById('masterNoteEditorView').hidden = false;
+    listView.hidden = true;
+    editorView.hidden = false;
+    back.hidden = false;
+    document.getElementById('masterNoteOptions').open = false;
+    document.getElementById('masterNoteFormat').open = false;
     document.getElementById('masterNoteTitle').value = note.title;
     document.getElementById('masterNoteDate').value = note.date;
     const today = localDateKey();
@@ -275,14 +287,23 @@ function openMasterNote(noteId) {
     textarea.value = note.content;
     const editor = document.getElementById('masterNoteText-visual');
     if (editor) editor.innerHTML = RichText.render(note.content);
-    document.getElementById('masterNoteTitle').focus();
+    editorView.scrollTop = 0;
+    back.focus({ preventScroll: true });
 }
 
-function showMasterNotesList() {
+function showMasterNotesList(restoreFocus = false) {
+    const previousNoteId = selectedMasterNoteId;
     document.getElementById('masterNoteEditorView').hidden = true;
-    document.getElementById('masterNotesListView').hidden = false;
+    document.getElementById('backToMasterNotesBtn').hidden = true;
+    const listView = document.getElementById('masterNotesListView');
+    listView.hidden = false;
     selectedMasterNoteId = '';
     renderMasterNotesList();
+    listView.scrollTop = masterNotesListScroll;
+    if (restoreFocus) {
+        const noteButton = [...listView.querySelectorAll('.master-note-card')].find(button => button.dataset.id === previousNoteId);
+        (noteButton || document.getElementById('newMasterNoteBtn')).focus({ preventScroll: true });
+    }
 }
 
 function saveSelectedMasterNote({
@@ -368,7 +389,7 @@ function renderMasterNotesList() {
                     <strong>${escapeCampaignHtml(note.title || 'Sin título')}</strong>
                     ${isMasterNoteReminderPending(note) ? '<span class="master-note-reminder-dot" role="img" aria-label="Recordatorio pendiente" title="Recordatorio pendiente"></span>' : ''}
                 </span>
-                <time>${escapeCampaignHtml(new Date(`${note.date}T12:00:00`).toLocaleDateString('es-ES'))}</time>
+                <time datetime="${escapeCampaignHtml(note.date)}">${escapeCampaignHtml(new Date(`${note.date}T12:00:00`).toLocaleDateString('es-ES'))}</time>
             </span>
             <span class="master-note-preview">${escapeCampaignHtml(masterNotePreview(note) || 'Sin contenido todavía')}</span>
         </button>

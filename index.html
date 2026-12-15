@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="collection.css" />
     <link rel="stylesheet" href="pokemon-mobile.css" />
     <link rel="stylesheet" href="bag-mobile.css" />
+    <link rel="stylesheet" href="master-notes-mobile.css" />
     <link rel="stylesheet" href="social.css" />
 </head>
 
@@ -535,43 +536,49 @@
 </dialog>
 
 <!-- Herramientas privadas de campaña -->
-<dialog id="masterNotesDialog" class="campaign-dialog">
+<dialog id="masterNotesDialog" class="campaign-dialog" aria-labelledby="masterNotesTitle">
   <div class="modal">
     <header>
-      <h2 style="margin:0;font-size:18px">Notas del máster</h2>
-      <div class="spacer"></div>
+      <button id="backToMasterNotesBtn" type="button" class="btn" aria-label="Volver a todas las notas" hidden>← Notas</button>
+      <h2 id="masterNotesTitle">Notas del máster</h2>
       <button id="closeMasterNotes" type="button" class="btn">Cerrar</button>
     </header>
     <div id="masterNotesListView" class="content master-notes-view">
       <div class="master-notes-list-controls">
-        <label for="newMasterNoteDate">Nueva nota para</label>
-        <input id="newMasterNoteDate" type="date" />
+        <label for="newMasterNoteDate">
+          <span>Fecha de la nota</span>
+          <input id="newMasterNoteDate" type="date" />
+        </label>
         <button id="newMasterNoteBtn" type="button" class="btn btn-primary">＋ Nueva nota</button>
       </div>
       <div id="masterNotesList" class="master-notes-list" aria-live="polite"></div>
     </div>
     <div id="masterNoteEditorView" class="content master-notes-view" hidden>
-      <div class="master-note-editor-controls">
-        <button id="backToMasterNotesBtn" type="button" class="btn">← Todas las notas</button>
-        <div class="spacer"></div>
-        <button id="deleteMasterNoteBtn" type="button" class="btn danger">Eliminar nota</button>
-      </div>
-      <div class="master-note-fields">
-        <label>
-          <span>Título</span>
-          <input id="masterNoteTitle" type="text" maxlength="120" placeholder="Título de la nota" />
-        </label>
-        <label>
-          <span>Fecha</span>
-          <input id="masterNoteDate" type="date" />
-        </label>
-      </div>
-      <label class="master-note-reminder">
-        <input id="masterNoteReminder" type="checkbox" />
-        <span>Mostrar un punto rojo en la web el día indicado</span>
+      <label class="master-note-title-field">
+        <span>Título</span>
+        <input id="masterNoteTitle" type="text" maxlength="120" placeholder="Título de la nota" />
       </label>
-      <p id="masterNoteReminderStatus" class="muted small master-note-reminder-status"></p>
-      <textarea id="masterNoteText" class="campaign-textarea" placeholder="Escribe la nota..."></textarea>
+      <div class="master-note-editor-controls">
+        <details id="masterNoteOptions" name="master-note-tools">
+          <summary class="btn">Opciones</summary>
+          <div class="master-note-options-panel">
+            <label class="master-note-date-field">
+              <span>Fecha</span>
+              <input id="masterNoteDate" type="date" />
+            </label>
+            <label class="master-note-reminder">
+              <input id="masterNoteReminder" type="checkbox" />
+              <span>Mostrar un punto rojo en la web el día indicado</span>
+            </label>
+            <p id="masterNoteReminderStatus" class="muted small master-note-reminder-status"></p>
+            <button id="deleteMasterNoteBtn" type="button" class="btn danger">Eliminar nota</button>
+          </div>
+        </details>
+        <details id="masterNoteFormat" name="master-note-tools">
+          <summary class="btn">Formato</summary>
+        </details>
+      </div>
+      <textarea id="masterNoteText" class="campaign-textarea" placeholder="Escribe la nota…"></textarea>
     </div>
   </div>
 </dialog>
