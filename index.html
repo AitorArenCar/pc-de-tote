@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Pc de Tote</title>
 
     <!-- favicon -->
@@ -19,10 +19,11 @@
     <link rel="apple-touch-icon" sizes="152x152" href="images/icons/apple-touch-icon-152x152.png">
 
     <link rel="stylesheet" href="styles.css?v=6" />
+    <link rel="stylesheet" href="mobile-nav.css" />
 </head>
 
 <body>
-    <header>
+    <header class="app-header">
         <button id="hamburgerBtn" class="hamburger-btn" aria-label="Abrir menú" aria-controls="sideMenu" aria-expanded="false">
             <span></span>
             <span></span>
@@ -59,9 +60,37 @@
                     <path d="M8 13h8"/>
                 </svg>
             </button>
+            <button type="button" class="header-icon-btn social-trigger" data-open-social title="Social" aria-label="Social">
+                <span aria-hidden="true">🔄</span>
+                <span class="social-count" data-social-count hidden></span>
+            </button>
         </div>
-        <button id="addBtn" class="btn btn-primary" title="Añadir Pokémon">＋ Añadir</button>
+        <button id="addBtn" class="btn btn-primary" type="button" title="Añadir Pokémon">＋ Añadir</button>
     </header>
+
+    <nav id="mobileNav" class="mobile-nav" aria-label="Navegación principal">
+        <button type="button" data-section="box" aria-current="page">
+            <span class="mobile-nav-icon" data-nav-icon="boxSwitchBtn" aria-hidden="true"></span>
+            <span>Caja</span>
+        </button>
+        <button type="button" data-section="team" data-nav-trigger="teamBtn" aria-haspopup="dialog">
+            <span class="mobile-nav-icon" data-nav-icon="teamBtn" aria-hidden="true"></span>
+            <span>Equipo</span>
+        </button>
+        <button type="button" data-section="bag" data-nav-trigger="bagBtn" aria-haspopup="dialog">
+            <span class="mobile-nav-icon" data-nav-icon="bagBtn" aria-hidden="true"></span>
+            <span>Mochila</span>
+        </button>
+        <button type="button" data-section="social" data-open-social aria-haspopup="dialog">
+            <span class="mobile-nav-icon" aria-hidden="true">🔄</span>
+            <span>Social</span>
+            <span class="social-count" data-social-count hidden></span>
+        </button>
+        <button type="button" data-section="more" data-nav-trigger="hamburgerBtn" aria-controls="sideMenu" aria-expanded="false">
+            <span class="mobile-nav-icon mobile-more-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span>Más</span>
+        </button>
+    </nav>
 
     <!-- Menú lateral -->
     <nav id="sideMenu" class="side-menu" aria-label="Menú principal" hidden>
@@ -600,6 +629,7 @@
 <script src="js/auth-cloud.js"></script>
 <script src="js/file-handling.js"></script>
 <script src="js/campaign-tools.js"></script>
+<script src="js/mobile-nav.js"></script>
 <script src="js/init.js"></script>
 <script src="js/script.js"></script>
 
