@@ -85,13 +85,17 @@ en el SQL Editor del proyecto Supabase como propietario de la base de datos.
 La migración crea una tabla protegida por RLS y la añade a `supabase_realtime`;
 no se ha aplicado a la base alojada desde este repositorio.
 
+Si ya aplicaste esa migración, ejecuta también
+`migrations/20261216_allow_shared_campaign_battle_accounts.sql` para permitir
+invitar cuentas con cualquier correo. Si aún no la aplicaste, ejecuta ambas
+migraciones, en ese orden. La política sigue validando que todos los IDs sean
+cuentas existentes y no estén duplicados.
+
 El creador de la sala invita a todos y asigna a cada jugador a Policía o
 Máster. Cada persona añade Pokémon desde su propia caja; la base de datos
 comprueba que el Pokémon pertenece a esa cuenta y que, para Policía, está en el
 equipo activo o enlazado a uno. Los cambios se comparten en directo. El Máster
 puede retirar cualquier entrada y los jugadores pueden retirar las suyas.
-Tanto quien crea como quienes reciben invitaciones deben usar cuentas cuyo
-correo empiece por `aitorarencar`.
 
 Para abrir las fichas y cambiar un Pokémon activo por otro que no esté ya en la
 batalla, ejecuta también `migrations/20261215_campaign_battle_replacement.sql`
