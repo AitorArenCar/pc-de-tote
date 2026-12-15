@@ -1,0 +1,220 @@
+.social-dialog {
+    width: min(660px, calc(100vw - 24px));
+    max-width: 100%;
+    max-height: none;
+}
+
+.social-dialog > .modal {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+.social-dialog .modal > header {
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.social-dialog h2 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.social-dialog :is(h3, h4) {
+    margin: 0 0 8px;
+}
+
+.social-dialog .modal > .content {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 12px;
+}
+
+.social-dialog [hidden],
+[data-social-count][hidden] {
+    display: none !important;
+}
+
+.social-dialog .btn,
+.social-dialog select,
+.social-dialog input[type="search"],
+.social-dialog .trade-tab {
+    min-height: 44px;
+}
+
+.social-dialog select,
+.social-dialog input[type="search"] {
+    width: 100%;
+    min-width: 0;
+}
+
+.social-links,
+.social-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.social-links .btn,
+.social-dialog-actions .btn-primary {
+    flex: 1 1 auto;
+}
+
+.social-dialog-actions {
+    position: sticky;
+    bottom: -1px;
+    z-index: 1;
+    padding-block: 8px 0;
+    background: #0e1631;
+}
+
+#socialDialog .battle-rooms-section {
+    margin-top: 16px;
+}
+
+.social-toolbar {
+    display: grid;
+    gap: 8px;
+    padding: 0 16px 8px;
+}
+
+.social-toolbar > .btn {
+    justify-self: start;
+}
+
+.social-toolbar .trade-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: 0;
+}
+
+.trade-tab {
+    padding-inline: 5px;
+}
+
+.social-count {
+    display: inline-grid;
+    min-width: 1.25em;
+    min-height: 1.25em;
+    padding-inline: .25em;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--warn, #f59e0b);
+    color: #0b1020;
+    font-size: .75em;
+    font-weight: 800;
+}
+
+.trade-card-header p {
+    margin: 4px 0 0;
+}
+
+.trade-card-header > div,
+.trade-pokemon-text,
+.trade-selection .btn,
+.trade-pokemon-option {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.trade-card-info {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 6px;
+}
+
+.trade-card-pokemon {
+    min-width: 0;
+}
+
+.trade-card-pokemon h4 {
+    font-size: 13px;
+}
+
+.trade-receive {
+    border-left-color: #34d399;
+    background: rgba(52, 211, 153, .1);
+}
+
+.trade-direction {
+    align-self: center;
+    justify-self: center;
+    color: var(--muted);
+    font-size: 18px;
+    line-height: 1;
+}
+
+.trade-pokemon-preview {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr);
+    gap: 8px;
+    align-items: center;
+}
+
+.trade-pokemon-preview img {
+    width: 58px;
+    height: 58px;
+    object-fit: contain;
+}
+
+.trade-pokemon-text {
+    display: grid;
+    gap: 3px;
+}
+
+.trade-pokemon-types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.trade-pokemon-types .type-chip {
+    margin: 0;
+}
+
+.trade-selection-results {
+    display: grid;
+    gap: 4px;
+}
+
+.trade-pokemon-option {
+    display: grid;
+    justify-items: start;
+    text-align: left;
+}
+
+.trade-selection-change {
+    margin-top: 8px;
+}
+
+#summaryTargetUser {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 540px) {
+    .social-dialog > .modal > header,
+    .social-toolbar {
+        padding-inline: 10px;
+    }
+
+    .social-dialog .modal > .content {
+        padding-inline: 10px;
+    }
+
+    .trade-card-info {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .trade-direction {
+        transform: rotate(90deg);
+    }
+
+    .trade-card {
+        padding: 8px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .trade-step {
+        animation: none;
+    }
+}
