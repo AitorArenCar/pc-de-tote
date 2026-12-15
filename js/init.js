@@ -113,6 +113,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Herramientas privadas de campaña
     setupCampaignTools();
     setupMobileNavigation();
+    setupPokemonCollection();
 
     // Evento de EXP en el detalle
     document.addEventListener('click', (e) => {

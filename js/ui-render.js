@@ -113,7 +113,8 @@ function setupPokemonOrdering(card, p) {
         if (!ghost || !touch || !card.isConnected) { finishTouch(); return; }
         ghost.style.left = (touch.x - ghost.offsetWidth / 2) + 'px';
         ghost.style.top = (touch.y - ghost.offsetHeight / 2) + 'px';
-        const speed = touch.y < 65 ? -10 : touch.y > window.innerHeight - 65 ? 10 : 0;
+        const navTop = document.getElementById?.('mobileNav')?.getBoundingClientRect().top || window.innerHeight;
+        const speed = touch.y < 65 ? -10 : touch.y > navTop - 48 ? 10 : 0;
         if (speed) window.scrollBy(0, speed);
         clearTargets();
         target = document.elementFromPoint(touch.x, touch.y)?.closest('.poke[data-pid]');
@@ -169,132 +170,200 @@ function setupPokemonOrdering(card, p) {
             movePokemonToPosition(p.id, position + (event.key === 'ArrowLeft' ? -1 : 1));
         } else if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
-            showDetails(p);
+            openCollectionDetail(p);
         }
     });
 }
+let cardActionsId = null;
+
+function setupPokemonCollection() {
+    const controls = document.getElementById('collectionControls');
+    const filters = document.getElementById('collectionFilters');
+    const type = controls.elements.type;
+    const types = Object.entries(TYPE_META).sort((a, b) => a[1].es.localeCompare(b[1].es, 'es'));
+    for (const [id, meta] of types) type.add(new Option(meta.es, id));
+
+    controls.addEventListener('submit', event => event.preventDefault());
+    controls.addEventListener('input', render);
+    document.getElementById('clearCollectionFilters').addEventListener('click', () => {
+        for (const field of filters.querySelectorAll('input, select')) field.value = '';
+        render();
+    });
+    document.addEventListener('click', event => {
+        if (filters.open && !filters.contains(event.target) && event.target.id !== 'collectionQuery') {
+            filters.open = false;
+        }
+    });
+    filters.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        filters.open = false;
+        filters.querySelector('summary').focus();
+    });
+
+    const actions = document.getElementById('cardActionsDialog');
+    actions.addEventListener('click', event => {
+        const action = event.target.closest('[data-card-action]')?.dataset.cardAction;
+        if (!action) return;
+        const pokemon = db.find(p => p.id === cardActionsId);
+        actions.close();
+        if (!pokemon) return;
+        if (action === 'number') editPersonalNumber(pokemon);
+        if (action === 'delete') removePokemonEntry(pokemon);
+    });
+}
+
+function normalizeCollectionSearch(value) {
+    return String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '')
+        .toLowerCase().replace(/[-_]/g, ' ').trim();
+}
+
+function pokemonMatchesCollection(p, { query, type, minLevel, maxLevel, shiny, team, item }) {
+    if (query) {
+        const term = normalizeCollectionSearch(query).replace(/^#\s*/, '');
+        if (![p.name, p.nickname, p.dexId, p.num].some(value => normalizeCollectionSearch(value).includes(term))) {
+            return false;
+        }
+    }
+    const level = Number(p.level);
+    return (!type || (p.types || []).includes(type))
+        && (!minLevel || level >= Number(minLevel))
+        && (!maxLevel || (level > 0 && level <= Number(maxLevel)))
+        && (!shiny || !!p.shiny === (shiny === 'yes'))
+        && (!team || !!p.inTeam === (team === 'yes'))
+        && (!item || !!p.heldItem === (item === 'yes'));
+}
+
+function editPersonalNumber(p) {
+    const next = prompt('Nuevo número personal (deja vacío para quitarlo):', p.num ?? '');
+    if (next === null) return;
+    p.num = next.trim() || null;
+    setDirty(true);
+    render();
+}
+
+function openCollectionDetail(p) {
+    if ($detailDialog.open) return;
+    const scrollTop = window.scrollY;
+    function restoreCollectionPosition() {
+        const card = Array.from($grid.children).find(entry => entry.dataset.pid === String(p.id));
+        card?.focus({ preventScroll: true });
+        window.scrollTo(0, scrollTop);
+    }
+    $detailDialog.addEventListener('close', () => {
+        if ($dialog.open) $dialog.addEventListener('close', restoreCollectionPosition, { once: true });
+        else restoreCollectionPosition();
+    }, { once: true });
+    showDetails(p);
+}
+
+function renderPokemonCard(p) {
+    const card = document.createElement('div');
+    card.className = 'poke collection-card';
+    card.dataset.pid = p.id;
+
+    const displayName = p.nickname?.trim() || cap(p.name);
+    const types = (p.types || []).map(typeEs).join(' / ');
+    card.title = `#${p.dexId} · ${cap(p.name)} (${types})`;
+    card.setAttribute('aria-label', `Ver ficha de ${displayName}`);
+    card.setAttribute('role', 'group');
+
+    const controls = document.createElement('div');
+    controls.className = 'card-controls';
+    const tag = document.createElement('div');
+    tag.className = 'tag';
+    tag.textContent = p.num == null || p.num === '' ? `#${p.dexId}` : p.num;
+    tag.title = 'Doble clic para editar número personal';
+    tag.addEventListener('click', event => event.stopPropagation());
+    tag.addEventListener('dblclick', event => {
+        event.stopPropagation();
+        editPersonalNumber(p);
+    });
+
+    const teamButton = document.createElement('button');
+    teamButton.type = 'button';
+    teamButton.className = p.inTeam ? 'team team-si' : 'team team-no';
+    const teamLabel = p.inTeam ? 'Quitar del equipo' : 'Añadir al equipo';
+    teamButton.title = teamLabel;
+    teamButton.setAttribute('aria-label', teamLabel);
+    teamButton.innerHTML = teamIconSVG(!!p.inTeam);
+    teamButton.addEventListener('click', event => {
+        event.stopPropagation();
+        toggleTeam(p);
+    });
+
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'card-more';
+    more.textContent = '⋯';
+    more.title = 'Acciones de Pokémon';
+    more.setAttribute('aria-label', `Acciones de ${displayName}`);
+    more.setAttribute('aria-haspopup', 'dialog');
+    more.addEventListener('click', event => {
+        event.stopPropagation();
+        cardActionsId = p.id;
+        document.getElementById('cardActionsTitle').textContent = displayName;
+        document.getElementById('cardActionsDialog').showModal();
+    });
+    controls.append(tag, teamButton, more);
+
+    const image = document.createElement('img');
+    image.className = 'card-sprite';
+    image.alt = '';
+    image.loading = 'lazy';
+    image.draggable = false;
+    const sprite = spriteUrlOf(p);
+    if (sprite) image.src = sprite;
+
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = displayName;
+    name.title = displayName;
+
+    const meta = document.createElement('div');
+    meta.className = 'card-meta muted';
+    if (p.level != null && Number.isFinite(Number(p.level))) {
+        const level = document.createElement('span');
+        level.innerHTML = 'Nv. <span class="poke-level"></span>';
+        level.lastElementChild.textContent = p.level;
+        meta.append(level);
+    }
+    if (p.shiny) meta.append('★');
+    if (p.gender === 'male') meta.append('♂️');
+    if (p.gender === 'female') meta.append('♀️');
+
+    card.addEventListener('click', () => openCollectionDetail(p));
+    card.append(controls, image, name, meta);
+    setupPokemonOrdering(card, p);
+    return card;
+}
+
 function render() {
     cancelPokemonTouchDrag?.();
     draggedPokemonId = null;
-    $grid.innerHTML = '';
-    if (!db.length) {
-        $empty.hidden = false;
-        updateTeamBtnLabel();
-        return;
-    }
-    $empty.hidden = true;
 
+    const controls = document.getElementById('collectionControls');
+    const filters = controls ? Object.fromEntries(new FormData(controls)) : {};
+    const { query, ...attributes } = filters;
+    const filterCount = Object.values(attributes).filter(Boolean).length;
+    const counter = document.getElementById('collectionFilterCount');
+    if (counter) {
+        counter.hidden = !filterCount;
+        counter.textContent = filterCount ? `(${filterCount})` : '';
+    }
+
+    const cards = document.createDocumentFragment();
+    let matches = 0;
     for (const p of db) {
         ensureExpFields?.(p);
         window.POKE_INDEX?.set(p.id, p);
-
-        const card = document.createElement('div');
-        card.className = 'poke';
-        card.setAttribute('data-pid', p.id);
-
-        const typesEs = (p.types || []).map(typeEs).join(' / ');
-        card.title = `#${p.dexId} · ${cap(p.name)} ( ${typesEs} )`;
-
-        const img = document.createElement('img');
-        img.alt = p.name;
-        img.loading = 'lazy';
-        img.draggable = false;
-        const cardSprite = spriteUrlOf(p);
-        img.src = cardSprite;
-
-        const tag = document.createElement('div');
-        tag.className = 'tag';
-        tag.textContent = (p.num && String(p.num).length) ? p.num : `#${p.dexId}`;
-        tag.title = 'Doble clic para editar número personal';
-        tag.addEventListener('dblclick', (ev) => {
-            ev.stopPropagation();
-            const current = p.num ?? '';
-            const next = prompt('Nuevo número personal (deja vacío para quitarlo):', current);
-            if (next === null) return;
-            const clean = (next || '').trim();
-            p.num = clean.length ? clean : null;
-            setDirty(true);
-            render();
-        });
-
-        const name = document.createElement('div');
-        name.className = 'name';
-
-        const baseName = p.nickname?.trim() ? p.nickname : cap(p.name);
-
-        const levelHtml = (typeof p.level === 'number' && !isNaN(p.level))
-            ? `  Nv.: <span class="poke-level">${p.level}</span>`
-            : '';
-
-        const genderSymbol =
-            p.gender === 'male' ? ' ♂️' :
-                p.gender === 'female' ? ' ♀️' : '';
-        const shinySymbol = p.shiny ? ' ★' : '';
-
-        name.innerHTML = `${baseName}${levelHtml}${genderSymbol}${shinySymbol}`;
-
-        const tbtn = document.createElement('button');
-        tbtn.className = p.inTeam ? 'team team-si' : 'team team-no';
-        tbtn.title = p.inTeam ? 'Quitar del equipo' : 'Añadir al equipo';
-        tbtn.setAttribute('aria-label', p.inTeam ? 'Quitar del equipo' : 'Añadir al equipo');
-
-        tbtn.innerHTML = `
-<svg class="pokeicon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">
-  <circle class="poke-fill" cx="12" cy="12" r="9"></circle>
-  <circle class="poke-stroke" cx="12" cy="12" r="9"></circle>
-  <path class="poke-stroke" d="M3 12h7"></path>
-  <path class="poke-stroke" d="M14 12h7"></path>
-  <circle class="poke-stroke" cx="12" cy="12" r="3"></circle>
-</svg>
-`;
-        tbtn.addEventListener('click', (ev) => {
-            ev.stopPropagation();
-            toggleTeam(p);
-        });
-
-        const del = document.createElement('button');
-        del.className = 'del';
-        del.setAttribute('aria-label', 'Eliminar');
-        del.innerHTML = '✕';
-        del.addEventListener('click', (ev) => {
-            ev.stopPropagation();
-
-            const displayName =
-                (p.nickname?.trim() ? p.nickname : cap(p.name)) +
-                (typeof p.level === 'number' ? ` Nv.: ${p.level}` : '') +
-                (p.gender === 'male' ? ' ♂️' : p.gender === 'female' ? ' ♀️' : '') +
-                (p.shiny ? ' ★' : '');
-
-            if (confirm(`¿Eliminar ${displayName}?`)) {
-                if (p.heldItem && window.Bag && typeof window.Bag.equipRelease === 'function') {
-                    try { window.Bag.equipRelease(p.heldItem); } catch (e) { /* noop */ }
-                }
-                db = db.filter(x => x.id !== p.id);
-
-                setDirty(true);
-                render();
-            }
-        });
-
-        card.addEventListener('click', () => showDetails(p));
-        card.style.position = 'relative';
-        card.append(tag, img, name, tbtn, del);
-        setupPokemonOrdering(card, p);
-        $grid.appendChild(card);
+        if (!pokemonMatchesCollection(p, filters)) continue;
+        cards.append(renderPokemonCard(p));
+        matches++;
     }
-
-    appendAddCard();
+    $grid.replaceChildren(cards);
+    $empty.hidden = !!db.length;
+    const noResults = document.getElementById('collectionNoResults');
+    if (noResults) noResults.hidden = !db.length || !!matches;
     updateTeamBtnLabel();
-}
-
-function appendAddCard() {
-    const add = document.createElement('button');
-    add.className = 'poke add-card';
-    add.type = 'button';
-    add.title = 'Añadir Pokémon';
-    add.innerHTML = `<div class="add-plus">＋</div><div class="add-label">Añadir</div>`;
-    add.addEventListener('click', () => {
-        document.getElementById('addBtn')?.click();
-    });
-    $grid.appendChild(add);
 }

@@ -20,6 +20,7 @@
 
     <link rel="stylesheet" href="styles.css?v=6" />
     <link rel="stylesheet" href="mobile-nav.css" />
+    <link rel="stylesheet" href="collection.css" />
     <link rel="stylesheet" href="pokemon-mobile.css" />
     <link rel="stylesheet" href="bag-mobile.css" />
     <link rel="stylesheet" href="social.css" />
@@ -140,11 +141,60 @@
 <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
     <main>
+        <form id="collectionControls" class="collection-controls" aria-label="Buscar y filtrar Pokémon">
+            <div class="collection-search">
+                <input id="collectionQuery" name="query" type="search" aria-label="Buscar Pokémon"
+                    placeholder="Nombre, mote o número" autocomplete="off" />
+                <details id="collectionFilters" class="collection-filters">
+                    <summary class="btn">Filtros <span id="collectionFilterCount" hidden></span></summary>
+                    <div class="collection-filter-fields">
+                        <label>Tipo
+                            <select name="type"><option value="">Todos</option></select>
+                        </label>
+                        <label>Nivel mínimo <input name="minLevel" type="number" min="1" inputmode="numeric" /></label>
+                        <label>Nivel máximo <input name="maxLevel" type="number" min="1" inputmode="numeric" /></label>
+                        <label>Shiny
+                            <select name="shiny">
+                                <option value="">Todos</option>
+                                <option value="yes">Shiny</option>
+                                <option value="no">Sin shiny</option>
+                            </select>
+                        </label>
+                        <label>Equipo
+                            <select name="team">
+                                <option value="">Todos</option>
+                                <option value="yes">En el equipo</option>
+                                <option value="no">Fuera del equipo</option>
+                            </select>
+                        </label>
+                        <label>Objeto equipado
+                            <select name="item">
+                                <option value="">Todos</option>
+                                <option value="yes">Con objeto</option>
+                                <option value="no">Sin objeto</option>
+                            </select>
+                        </label>
+                        <button id="clearCollectionFilters" type="button" class="btn">Limpiar filtros</button>
+                    </div>
+                </details>
+            </div>
+        </form>
         <div id="empty" class="empty" hidden>
-            Abre o crea una base. Pulsa <strong>“Añadir”</strong> para guardar tu primer Pokémon.
+            Pulsa <strong>«Añadir»</strong> para guardar el primer Pokémon de esta caja.
         </div>
+        <p id="collectionNoResults" class="empty" role="status" hidden>No hay Pokémon que coincidan con la búsqueda y los filtros.</p>
         <div id="grid" class="grid"></div>
     </main>
+
+    <dialog id="cardActionsDialog" aria-labelledby="cardActionsTitle">
+        <div class="modal">
+            <header><h2 id="cardActionsTitle"></h2><button class="btn" type="button" data-card-action="close" autofocus>Cerrar</button></header>
+            <div class="content">
+                <button class="btn" type="button" data-card-action="number">Editar número personal</button>
+                <button class="btn danger" type="button" data-card-action="delete">Eliminar Pokémon</button>
+            </div>
+        </div>
+    </dialog>
 
     <!-- Diálogo: añadir Pokémon -->
     <dialog id="addDialog">
