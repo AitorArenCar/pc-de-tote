@@ -166,6 +166,7 @@
 }
 
 .battle-setup .battle-add :is(select, input) {
+    box-sizing: border-box;
     grid-area: auto;
     width: 100%;
     min-width: 0;
