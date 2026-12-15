@@ -320,4 +320,3 @@ window.POKE_INDEX = new Map();
 
 // Estado de búsqueda/autocomplete
 let moveDetailCache = {}; // { idEN: { nameEs, type, typeEs, pp, power, accuracy, class, classEs, descEs } }
-let abilityInfoCache = {}; // { idEN: { text, nameEs } }

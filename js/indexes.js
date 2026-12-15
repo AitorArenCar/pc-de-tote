@@ -87,18 +87,10 @@ async function ensureNatureIndex() {
 }
 
 async function ensureAbilityIndex() {
-    if (abilityIndex) return abilityIndex;
-    const fromFile = await loadDataJson('abilityIndex_v2', null);
-    if (Array.isArray(fromFile) && fromFile.length) {
-        abilityIndex = fromFile;
-        return abilityIndex;
+    if (!Object.keys(abilityEsCache).length) {
+        abilityEsCache = await loadDataJson('pokebox_ability_es_v1', {});
     }
-
-    const r = await fetch(`${API}/ability?limit=2000&offset=0`);
-    if (!r.ok) throw new Error('No se pudo cargar habilidades');
-    const j = await r.json();
-    abilityIndex = (j.results || []).map(a => a.name);
-    return abilityIndex;
+    return abilityIndex || Object.keys(abilityEsCache);
 }
 
 async function ensureNatureIdList() {
@@ -127,15 +119,6 @@ async function ballEs(id) {
     const d = await (await fetch(`${API}/item/${id}`)).json();
     const es = (d.names || []).find(x => x.language?.name === 'es')?.name || id;
     ballEsCache[id] = es;
-    backup();
-    return es;
-}
-
-async function abilityEs(name) {
-    if (abilityEsCache[name]) return abilityEsCache[name];
-    const d = await (await fetch(`${API}/ability/${name}`)).json();
-    const es = (d.names || []).find(x => x.language?.name === 'es')?.name || name;
-    abilityEsCache[name] = es;
     backup();
     return es;
 }

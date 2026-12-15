@@ -48,25 +48,17 @@ async function getMoveFullEs(id) {
     return pack;
 }
 
+let abilityDescriptionsEsPromise;
+
 async function getAbilityInfoEs(id) {
     if (!id) return { text: '—', nameEs: '' };
-    if (abilityInfoCache[id]) return abilityInfoCache[id];
-
-    const r = await fetch(`${API}/ability/${id}`);
-    if (!r.ok) return { text: 'Sin descripción disponible.', nameEs: id };
-    const d = await r.json();
-
-    const nameEs = (d.names || []).find(x => x.language?.name === 'es')?.name || d.name;
-
-    const entryEs = (d.effect_entries || []).find(e => e.language?.name === 'es');
-    const entryEn = (d.effect_entries || []).find(e => e.language?.name === 'en');
-    const short = entryEs?.short_effect || entryEn?.short_effect || '';
-    const long = entryEs?.effect || entryEn?.effect || '';
-    const text = (short || long || 'Sin descripción disponible.').replace(/\n|\r/g, ' ');
-
-    const pack = { text, nameEs };
-    abilityInfoCache[id] = pack;
-    return pack;
+    abilityDescriptionsEsPromise ||= loadDataJson('abilityDescriptions_es_v1');
+    const descriptions = await abilityDescriptionsEsPromise;
+    if (!descriptions) abilityDescriptionsEsPromise = null;
+    return {
+        nameEs: abilityEsCache[id] || 'Habilidad desconocida',
+        text: descriptions?.[id] || 'Sin descripción disponible en español.'
+    };
 }
 
 /**

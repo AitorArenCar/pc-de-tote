@@ -228,34 +228,14 @@ function setupAbilityAutocomplete() {
             return;
         }
 
-        await ensureAbilityIndex();
-
+        const ids = await ensureAbilityIndex();
+        if (inputEl.value.trim().toLowerCase() !== q) return;
         const matches = [];
-        const seen = new Set();
-
-        for (const [id, es] of Object.entries(abilityEsCache)) {
-            if (es && es.toLowerCase().includes(q) && !seen.has(id)) {
-                seen.add(id);
-                matches.push({ id, es });
-            }
+        for (const id of ids) {
+            const es = abilityEsCache[id];
+            if (es?.toLowerCase().includes(q)) matches.push({ id, es });
+            if (matches.length === 20) break;
         }
-
-        const ids = (abilityIndex || []).filter(id => !seen.has(id));
-        const batch = ids.slice(0, 500);
-        const promises = batch.map(id => {
-            if (abilityEsCache[id]) return Promise.resolve({ id, es: abilityEsCache[id] });
-            return abilityEs(id).then(es => ({ id, es })).catch(() => ({ id, es: null }));
-        });
-        const results = await Promise.all(promises);
-        for (const r of results) {
-            if (matches.length >= 20) break;
-            if (!r.es) continue;
-            if (r.es.toLowerCase().includes(q)) {
-                seen.add(r.id);
-                matches.push({ id: r.id, es: r.es });
-            }
-        }
-
         if (!matches.length) {
             listEl.hidden = true;
             listEl.innerHTML = '';

@@ -128,8 +128,8 @@ async function showDetails(p, options = {}) {
 
     const natUp = p.nature?.up || null, natDown = p.nature?.down || null;
     const natName = p.nature?.nameEs || '—';
-    const abilityName = p.ability?.nameEs || '—';
     const abilityId = p.ability?.id || '';
+    const abilityName = abilityEsCache[abilityId] || p.ability?.nameEs || '—';
 
     ensureHp(p);
 
@@ -647,9 +647,9 @@ function startEdit(p) {
 
     const abilityInput = document.getElementById('abilityInput');
     if (abilityInput) {
-        abilityInput.value = p.ability?.nameEs || '';
+        abilityInput.value = abilityEsCache[p.ability?.id] || p.ability?.nameEs || '';
         abilityInput.dataset.selectedId = p.ability?.id || '';
-        abilityInput.dataset.selectedEs = p.ability?.nameEs || '';
+        abilityInput.dataset.selectedEs = abilityInput.value;
     }
 
     const heldInp = document.getElementById('heldItemInput');
