@@ -524,6 +524,12 @@
   const $openBagAddBtn = () => document.querySelector('#openBagAddBtn');
   const $openCustomItemBtn = () => document.querySelector('#openCustomItemBtn');
 
+  function resetBagScroll() {
+    if (!document.body.classList.contains('mobile-ui-preview')) return;
+    const scroll = document.querySelector('#bagScroll');
+    if (scroll) scroll.scrollTop = 0;
+  }
+
   function count(dict) {
     return Object.values(dict || {}).reduce((n, it) => n + Number(it?.qty || 0), 0);
   }
@@ -558,6 +564,7 @@
         viewMode = 'list';
         detailRef = null;
         rememberPocket();
+        resetBagScroll();
         render();
       };
     });
@@ -716,6 +723,7 @@
         detailRef = { pocket: activePocket, id: row.dataset.id };
         viewMode = 'detail';
         rememberPocket();
+        resetBagScroll();
         render();
       };
     });
@@ -737,7 +745,7 @@
     if (detailRef) refreshMachinePack(detailRef.id);
 
     const back = document.querySelector('#bagContent .bag-back');
-    if (back) back.onclick = () => { viewMode = 'list'; detailRef = null; render(); };
+    if (back) back.onclick = () => { viewMode = 'list'; detailRef = null; resetBagScroll(); render(); };
 
     const stepper = document.querySelector('#bagContent .bag-detail-stepper');
     if (stepper) {
@@ -810,7 +818,7 @@
 
   function wireAddViewHandlers() {
     const back = document.querySelector('#bagContent .bag-back');
-    if (back) back.onclick = () => { viewMode = 'list'; render(); };
+    if (back) back.onclick = () => { viewMode = 'list'; resetBagScroll(); render(); };
 
     const inp = document.querySelector('#itemSearchInput');
     const list = document.querySelector('#itemSearchList');
@@ -832,6 +840,7 @@
       viewMode = 'list';
       detailRef = null;
       rememberPocket();
+      resetBagScroll();
       render();
     };
   }
@@ -839,7 +848,7 @@
   function wireCreateCustomHandlers() {
     RichText.attach(document.querySelector('#customCreateDesc'));
     const back = document.querySelector('#bagContent .bag-back');
-    if (back) back.onclick = () => { viewMode = 'list'; render(); };
+    if (back) back.onclick = () => { viewMode = 'list'; resetBagScroll(); render(); };
 
     const btn = document.querySelector('#customCreateBtn');
     if (!btn) return;
@@ -859,15 +868,16 @@
       activePocket = normalizePocket(pocket);
       viewMode = 'list';
       rememberPocket();
+      resetBagScroll();
       render();
     };
   }
 
   function wireHeaderActions() {
     const addBtn = $openBagAddBtn();
-    if (addBtn) addBtn.onclick = () => { viewMode = 'add'; detailRef = null; render(); };
+    if (addBtn) addBtn.onclick = () => { viewMode = 'add'; detailRef = null; resetBagScroll(); render(); };
     const customBtn = $openCustomItemBtn();
-    if (customBtn) customBtn.onclick = () => { viewMode = 'custom-create'; detailRef = null; render(); };
+    if (customBtn) customBtn.onclick = () => { viewMode = 'custom-create'; detailRef = null; resetBagScroll(); render(); };
   }
 
   function render() {
@@ -904,7 +914,9 @@
     viewMode = 'list';
     detailRef = null;
     render();
-    document.querySelector('#bagDialog')?.showModal();
+    const dialog = document.querySelector('#bagDialog');
+    dialog?.showModal();
+    resetBagScroll();
   }
 
   function init() {

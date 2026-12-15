@@ -8,9 +8,22 @@ const source = fs.readFileSync(
   path.join(__dirname, '../js/campaign-tools.js'),
   'utf8'
 );
-const { isMasterNoteReminderEligible, isMasterNoteReminderPending, markMasterNoteReminderSeen } = vm.runInNewContext(
-  `${source}\n({ isMasterNoteReminderEligible, isMasterNoteReminderPending, markMasterNoteReminderSeen })`
+const {
+  campaignAccountAllowed,
+  isMasterNoteReminderEligible,
+  isMasterNoteReminderPending,
+  markMasterNoteReminderSeen
+} = vm.runInNewContext(
+  `${source}\n({ campaignAccountAllowed, isMasterNoteReminderEligible, isMasterNoteReminderPending, markMasterNoteReminderSeen })`
 );
+
+test('campaign and mobile preview access is limited to signed-in account email prefixes', () => {
+  assert.equal(campaignAccountAllowed('aitorarencar@example.com'), true);
+  assert.equal(campaignAccountAllowed('AitorArencar-team@example.com'), true);
+  assert.equal(campaignAccountAllowed('other@example.com'), false);
+  assert.equal(campaignAccountAllowed('other@aitorarencar.com'), false);
+  assert.equal(campaignAccountAllowed(''), false);
+});
 
 test('reminder can only be set for a future date later than note creation', () => {
   const today = '2026-12-14';

@@ -1,5 +1,3 @@
-const CAMPAIGN_ALLOWED_ACCOUNTS = new Set(['aitorarencar', 'aitorarencar2']);
-
 let campaignUserKey = '';
 let campaignState = null;
 let battleActiveId = null;
@@ -9,8 +7,7 @@ let campaignReminderDay = '';
 function campaignAccountAllowed(email) {
     const clean = String(email || '').trim().toLowerCase();
     const localPart = clean.split('@')[0];
-    return CAMPAIGN_ALLOWED_ACCOUNTS.has(clean) ||
-        CAMPAIGN_ALLOWED_ACCOUNTS.has(localPart);
+    return localPart.startsWith('aitorarencar');
 }
 
 function campaignStorageKey() {
@@ -73,6 +70,7 @@ async function getCampaignUser() {
 function setCampaignUser(user) {
     const email = String(user?.email || '').trim();
     const allowed = !!user && campaignAccountAllowed(email);
+    document.body.classList.toggle('mobile-ui-preview', allowed);
     if (allowed) {
         campaignUserKey = String(user.id || email).trim();
         loadCampaignState();
