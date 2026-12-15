@@ -6,8 +6,11 @@ let campaignBattleDialogGeneration = 0;
 let campaignBattleRooms = [];
 let campaignBattleUsers = [];
 let pendingBattleInvitees = [];
-let battleSetupRoomId = '';
-let battleSetupOpen = false;
+let battleReturnTo = null;
+let battleRoomRequest = 0;
+let battleConnection = 'Conectando…';
+let battleViewScroll = {};
+const battleTasks = new Set();
 let battleDetailContext = null;
 let selectedMasterNoteId = '';
 let masterNotesListScroll = 0;
@@ -82,9 +85,9 @@ function setCampaignUser(user) {
     if (changedUser) {
         resetCampaignBattleSession();
         const dialog = document.getElementById('battleDialog');
+        battleReturnTo = null;
         if (dialog?.open) dialog.close();
     }
-    document.body.classList.toggle('mobile-ui-preview', allowed);
     if (allowed) {
         campaignUserKey = nextUserKey;
         if (changedUser) loadCampaignState();
@@ -101,7 +104,12 @@ function setupCampaignTools() {
 
     closeMaster?.addEventListener('click', () => document.getElementById('masterNotesDialog')?.close());
     closeBattle?.addEventListener('click', () => document.getElementById('battleDialog')?.close());
-    document.getElementById('battleDialog')?.addEventListener('close', resetCampaignBattleSession);
+    document.getElementById('battleDialog')?.addEventListener('close', () => {
+        const returnTo = battleReturnTo;
+        battleReturnTo = null;
+        resetCampaignBattleSession();
+        returnTo?.();
+    });
     document.getElementById('detailDialog')?.addEventListener('close', () => {
         if (!editMode) refreshBattleDetailParticipant();
     });
@@ -467,7 +475,7 @@ async function replaceBattleParticipantPokemon(roomId, participantId, pokemon, k
          participantId,
          pokemon.id
      );
-     activeBattleRoom = updatedRoom;
+     if (activeBattleRoom?.id !== roomId) return;
      const updatedParticipant = updatedRoom.data?.participants?.find(entry => entry.id === participantId);
      if (keepDetailContext && updatedParticipant) {
          battleDetailContext = {
@@ -477,7 +485,7 @@ async function replaceBattleParticipantPokemon(roomId, participantId, pokemon, k
              fingerprint: battlePokemonFingerprint(pokemon)
          };
      }
-     openBattleRoom(updatedRoom);
+     applyBattleRoomUpdate(updatedRoom);
 }
 
 function renumberMasterDuplicates(participants) {
@@ -564,117 +572,128 @@ function battleSpeedDoubles(participant, participants) {
     });
 }
 
+const battleElement = id => document.getElementById(id);
+
+function showBattleView(view, { focus = true, restore = true } = {}) {
+    const dialog = battleElement('battleDialog');
+    if (!dialog) return;
+    const content = dialog.querySelector('.battle-content');
+    battleViewScroll[dialog.dataset.view] = content.scrollTop;
+    dialog.dataset.view = view;
+    dialog.querySelectorAll('[data-battle-view]').forEach(section => {
+        section.hidden = section.dataset.battleView !== view;
+    });
+    const title = battleElement('battleDialogTitle');
+    title.textContent = {
+        lobby: 'Batallas',
+        room: 'Batalla',
+        create: 'Crear sala',
+        prepare: battleIsMaster() ? 'Gestionar batalla' : 'Preparar batalla',
+        team: 'Equipo activo'
+    }[view];
+    const back = battleElement('battleViewBack');
+    back.hidden = view === 'lobby';
+    back.textContent = view === 'room' || view === 'create' ? 'Salas' : 'Atrás';
+    content.scrollTop = restore ? (battleViewScroll[view] || 0) : 0;
+    if (focus) title.focus({ preventScroll: true });
+}
+
 function renderBattleInvitees() {
-   const list = document.getElementById('battleInviteeList');
-   const createButton = document.getElementById('createBattleBtn');
-   if (!list || !createButton) return;
-   list.innerHTML = pendingBattleInvitees.map(player => `
-       <span class="battle-invitee">
-           ${escapeCampaignHtml(player.email)}
-           <button type="button" data-user-id="${escapeCampaignHtml(player.id)}" aria-label="Quitar ${escapeCampaignHtml(player.email)}">×</button>
-       </span>
-   `).join('');
-   createButton.disabled = pendingBattleInvitees.length === 0;
-   createButton.textContent = pendingBattleInvitees.length
-       ? `Crear sala (${pendingBattleInvitees.length} ${pendingBattleInvitees.length === 1 ? 'jugador' : 'jugadores'})`
-       : 'Crear sala';
-   list.querySelectorAll('button[data-user-id]').forEach(button => {
-       button.addEventListener('click', () => {
-           pendingBattleInvitees = pendingBattleInvitees.filter(player => player.id !== button.dataset.userId);
-           renderBattleInvitees();
-       });
-   });
+    const list = battleElement('battleInviteeList');
+    const createButton = battleElement('createBattleBtn');
+    if (!list || !createButton) return;
+    list.innerHTML = pendingBattleInvitees.map(player =>
+        `<span class="battle-invitee">${escapeCampaignHtml(player.email)}</span>`
+    ).join('');
+    createButton.disabled = pendingBattleInvitees.length === 0 || battleTasks.has('create');
+    createButton.textContent = battleTasks.has('create') ? 'Creando…' : 'Crear sala';
 }
 
 async function loadBattlePlayers() {
-   const select = document.getElementById('battlePlayerSelect');
-   if (!select) return;
-   select.innerHTML = '<option value="">Cargando jugadores…</option>';
-   try {
-       const users = await window.Supa?.listUsers?.();
-       if (!Array.isArray(users)) throw new Error('No se pudo cargar la lista de jugadores');
-       const eligibleById = new Map(users
-           .filter(user => user?.id && String(user.id) !== campaignUserKey && campaignAccountAllowed(user.email))
-           .map(user => [String(user.id), user]));
-       const eligible = [...eligibleById.values()]
-           .sort((a, b) => String(a.email).localeCompare(String(b.email), 'es'));
-       campaignBattleUsers = eligible;
-       select.innerHTML = eligible.length
-           ? `<option value="">Selecciona un jugador…</option>${eligible.map(user => `
-               <option value="${escapeCampaignHtml(user.id)}">${escapeCampaignHtml(user.email)}</option>
-           `).join('')}`
-           : '<option value="">No hay jugadores disponibles</option>';
-       select.disabled = eligible.length === 0;
-   } catch (error) {
-       select.innerHTML = '<option value="">No se pudo cargar la lista</option>';
-       select.disabled = true;
-       throw error;
-   }
+    const generation = campaignBattleDialogGeneration;
+    const status = battleElement('battlePlayersStatus');
+    if (status) status.textContent = 'Cargando jugadores…';
+    try {
+        const users = await window.Supa.listUsers();
+        if (generation !== campaignBattleDialogGeneration) return;
+        const eligibleById = new Map(users
+            .filter(user => user?.id && String(user.id) !== campaignUserKey && campaignAccountAllowed(user.email))
+            .map(user => [String(user.id), user]));
+        campaignBattleUsers = [...eligibleById.values()]
+            .sort((a, b) => String(a.email).localeCompare(String(b.email), 'es'));
+        const picker = battleElement('battlePlayerSelect');
+        if (picker) picker.innerHTML = campaignBattleUsers.map(user => `
+            <label class="battle-player-option">
+                <input type="checkbox" value="${escapeCampaignHtml(user.id)}">
+                <span>${escapeCampaignHtml(user.email)}</span>
+            </label>
+        `).join('');
+        if (status) status.textContent = campaignBattleUsers.length ? '' : 'No hay jugadores disponibles.';
+        if (battleIsMaster()) renderBattleAssignments();
+    } catch (error) {
+        if (generation !== campaignBattleDialogGeneration) return;
+        if (status) status.textContent = `No se pudieron cargar los jugadores. ${error.message}`;
+        console.error('Error cargando jugadores para batalla', error);
+    }
 }
 
 function renderBattleRooms() {
-   const list = document.getElementById('battleRoomList');
-   if (!list) return;
-   if (!campaignBattleRooms.length) {
-       list.innerHTML = '<p class="muted">No hay salas activas.</p>';
-       return;
-   }
-   list.innerHTML = campaignBattleRooms.map(room => {
-       const isHost = room.host_user_id === campaignUserKey;
-       const inviteeCount = room.member_user_ids?.length || 0;
-       const description = isHost
-           ? `${inviteeCount} ${inviteeCount === 1 ? 'jugador invitado' : 'jugadores invitados'}`
-           : `Invitada por ${room.host_email || 'Máster'}`;
-       return `
-           <button type="button" class="battle-room-entry" data-room-id="${escapeCampaignHtml(room.id)}">
-               <span><strong>${isHost ? 'Sala del Máster' : 'Batalla compartida'}</strong><small>${escapeCampaignHtml(description)}</small></span>
-               <span class="battle-live-indicator">En directo</span>
-           </button>
-       `;
-   }).join('');
-   list.querySelectorAll('button[data-room-id]').forEach(button => {
-       button.addEventListener('click', () => {
-           const room = campaignBattleRooms.find(entry => entry.id === button.dataset.roomId);
-           if (room) openBattleRoom(room);
-       });
-   });
+    const list = battleElement('battleRoomList');
+    if (!list) return;
+    if (!campaignBattleRooms.length) {
+        list.innerHTML = '<p class="muted">No hay salas activas.</p>';
+        return;
+    }
+    const ordered = [...campaignBattleRooms].sort((a, b) =>
+        Number(a.host_user_id === campaignUserKey) - Number(b.host_user_id === campaignUserKey));
+    list.innerHTML = ordered.map(room => {
+        const isHost = room.host_user_id === campaignUserKey;
+        return `
+            <button type="button" class="battle-room-entry" data-room-id="${escapeCampaignHtml(room.id)}">
+                <span>
+                    <strong>${isHost ? 'Sala propia' : 'Invitación a batalla'}</strong>
+                    <small>Máster: ${escapeCampaignHtml(room.host_email || 'Jugador anfitrión')}</small>
+                </span>
+                <span class="battle-live-indicator">Activa</span>
+            </button>
+        `;
+    }).join('');
+    list.querySelectorAll('button[data-room-id]').forEach(button => {
+        button.addEventListener('click', () => {
+            const room = campaignBattleRooms.find(entry => entry.id === button.dataset.roomId);
+            if (room) openBattleRoom(room);
+        });
+    });
 }
 
 async function refreshCampaignBattleRooms() {
-   campaignBattleRooms = await window.Supa.listCampaignBattles();
-   renderBattleRooms();
+    const request = ++battleRoomRequest;
+    const generation = campaignBattleDialogGeneration;
+    const rooms = await window.Supa.listCampaignBattles();
+    if (request !== battleRoomRequest || generation !== campaignBattleDialogGeneration) return [];
+    campaignBattleRooms = rooms;
+    renderBattleRooms();
+    if (typeof updateSocialRooms === 'function') updateSocialRooms(campaignUserKey, rooms);
+    return rooms;
+}
+
+function renderBattleConnection() {
+    const status = battleElement('battleRoomStatus');
+    if (!status || !activeBattleRoom) return;
+    const side = battleAssignedSide(activeBattleRoom, campaignUserKey);
+    const team = side === 'policia' ? 'Policía' : side === 'master' ? 'Máster' : 'Sin asignar';
+    status.textContent = `${battleConnection} · Tu equipo: ${team}`;
 }
 
 function renderBattleRoom() {
-   const lobby = document.getElementById('battleLobby');
-   const view = document.getElementById('battleRoomView');
-   const setupDetails = document.getElementById('battleSetupDetails');
-   const addControls = document.getElementById('battleAddControls');
-   const assignmentControls = document.getElementById('battleAssignmentControls');
-   const readOnlyMessage = document.getElementById('battleReadOnlyMessage');
-   const closeButton = document.getElementById('closeSharedBattleBtn');
-   const status = document.getElementById('battleRoomStatus');
-   if (!lobby || !view || !activeBattleRoom || !campaignState) return;
+   const addControls = battleElement('battleAddControls');
+   const assignmentControls = battleElement('battleAssignmentControls');
+   const readOnlyMessage = battleElement('battleReadOnlyMessage');
+   if (!addControls || !activeBattleRoom || !campaignState) return;
    const isMaster = battleIsMaster();
    const assignedSide = battleAssignedSide(activeBattleRoom, campaignUserKey);
    const participants = campaignState.battle.participants || [];
    normalizeBattleParticipants(participants);
-   if (setupDetails) {
-       if (battleSetupRoomId !== activeBattleRoom.id) {
-           battleSetupRoomId = activeBattleRoom.id;
-           battleSetupOpen = participants.length === 0;
-       }
-       setupDetails.hidden = false;
-       setupDetails.open = battleSetupOpen;
-       const summary = setupDetails.querySelector('summary');
-       if (summary) {
-           summary.textContent = battleSetupOpen
-               ? 'Ocultar controles de preparación'
-               : 'Gestionar equipos y Pokémon';
-       }
-   }
-   lobby.hidden = true;
-   view.hidden = false;
    assignmentControls.hidden = !isMaster;
    addControls.hidden = assignedSide !== 'policia' && assignedSide !== 'master';
    readOnlyMessage.hidden = !addControls.hidden;
@@ -683,18 +702,10 @@ function renderBattleRoom() {
            ? 'Asígnate un equipo para añadir tus Pokémon.'
            : 'El Máster aún no te ha asignado un equipo.';
    }
-   closeButton.hidden = !isMaster;
-   const inviteeCount = activeBattleRoom.member_user_ids?.length || 0;
-   status.textContent = isMaster
-       ? `Máster · ${inviteeCount} ${inviteeCount === 1 ? 'jugador invitado' : 'jugadores invitados'}`
-       : `En directo con ${activeBattleRoom.host_email || 'el Máster'}`;
-   renderBattleAssignments();
-   const assignedTeam = document.getElementById('battleAssignedTeam');
-   if (assignedTeam) {
-       assignedTeam.textContent = assignedSide === 'policia'
-           ? 'Tu equipo: Policía'
-           : assignedSide === 'master' ? 'Tu equipo: Máster' : '';
-   }
+   battleElement('battleActions').hidden = !isMaster;
+   battleElement('openBattlePreparation').textContent = isMaster ? 'Gestionar' : 'Preparar';
+   renderBattleConnection();
+   if (isMaster) renderBattleAssignments();
    renderBattlePokemonSelect();
    const list = document.getElementById('battleOrder');
    if (!list) return;
@@ -706,7 +717,7 @@ function renderBattleRoom() {
        const canAdvance = battleCanAdvanceTurn(activeBattleRoom, campaignUserKey, currentTurnParticipant);
        const available = ordered.length > 1 && canAdvance;
        nextTurnButton.hidden = !available;
-       nextTurnButton.disabled = !available;
+       nextTurnButton.disabled = !available || battleTasks.has('turn');
        nextTurnButton.title = ordered.length < 2
            ? 'La batalla necesita al menos dos Pokémon'
            : canAdvance ? 'Avanzar al siguiente turno' : 'Solo puedes avanzar el turno de tus Pokémon';
@@ -769,7 +780,7 @@ function renderBattleRoom() {
        return `
            <article class="battle-card ${side}${isFirst ? ' is-first' : ''}${isCurrentTurn ? ' is-current-turn' : ''}" data-id="${escapeCampaignHtml(participant.id)}">
                ${detailsButton}
-               ${isMaster || participant.ownerUserId === campaignUserKey ? `<button type="button" class="battle-remove" data-id="${escapeCampaignHtml(participant.id)}" aria-label="Quitar ${escapeCampaignHtml(displayName)}">×</button>` : ''}
+               ${isMaster || participant.ownerUserId === campaignUserKey ? `<button type="button" class="battle-remove" data-id="${escapeCampaignHtml(participant.id)}" aria-label="Quitar ${escapeCampaignHtml(displayName)}"${battleTasks.has(`remove:${participant.id}`) ? ' disabled' : ''}>×</button>` : ''}
            </article>
        `;
    }).join('') : '<p class="muted">Añade Pokémon para crear el orden de velocidad.</p>';
@@ -813,390 +824,448 @@ function renderBattleRoom() {
    });
    list.querySelectorAll('.battle-remove').forEach(button => {
        button.addEventListener('click', async () => {
+           const room = activeBattleRoom;
+           if (!room || button.disabled) return;
+           const task = `remove:${button.dataset.id}`;
+           if (battleTasks.has(task)) return;
+           battleTasks.add(task);
            button.disabled = true;
            try {
-               const updatedRoom = await window.Supa.removeCampaignBattleParticipant(
-                   activeBattleRoom.id,
-                   button.dataset.id
-               );
-               battleSetupOpen = false;
-               openBattleRoom(updatedRoom);
+               const updatedRoom = await window.Supa.removeCampaignBattleParticipant(room.id, button.dataset.id);
+               applyBattleRoomUpdate(updatedRoom);
            } catch (error) {
                console.error('Error quitando un Pokémon de la batalla', error);
                toast(`No se pudo quitar el Pokémon: ${error.message}`, 'error');
+           } finally {
+               battleTasks.delete(task);
                button.disabled = false;
+               document.querySelectorAll('.battle-remove').forEach(remove => {
+                   if (remove.dataset.id === button.dataset.id) remove.disabled = false;
+               });
            }
        });
    });
 }
 
 function renderBattlePokemonSelect() {
-   const select = document.getElementById('battlePokemonSelect');
-   if (!select) return;
-   const side = activeBattleRoom ? battleAssignedSide(activeBattleRoom, campaignUserKey) : '';
-   const options = side ? battleEligiblePokemon(side) : [];
-   select.innerHTML = options.length
-       ? options.map(pokemon => {
-           const label = pokemon.nickname?.trim()
-               ? `${battleName(pokemon)} · ${battleRealName(pokemon)}`
-               : battleRealName(pokemon);
-           return `<option value="${escapeCampaignHtml(pokemon.id)}">${escapeCampaignHtml(label)}</option>`;
-       }).join('')
-       : `<option value="">${side === 'policia' ? 'No tienes Pokémon activos o enlazados' : side === 'master' ? 'No hay Pokémon en el inventario' : 'El Máster debe asignarte un equipo'}</option>`;
-   select.disabled = !options.length;
-   const addButton = document.getElementById('addBattleParticipant');
-   if (addButton) addButton.disabled = !options.length || !activeBattleRoom;
+    const select = battleElement('battlePokemonSelect');
+    if (!select) return;
+    const side = activeBattleRoom ? battleAssignedSide(activeBattleRoom, campaignUserKey) : '';
+    const options = side ? battleEligiblePokemon(side) : [];
+    const selected = select.value;
+    select.replaceChildren(...options.map(pokemon => new Option(
+        pokemon.nickname?.trim()
+            ? `${battleName(pokemon)} · ${battleRealName(pokemon)}`
+            : battleRealName(pokemon),
+        pokemon.id
+    )));
+    if (options.some(pokemon => String(pokemon.id) === selected)) select.value = selected;
+    if (!options.length) select.add(new Option('No hay Pokémon disponibles', ''));
+    select.disabled = !options.length;
+    battleElement('battleNoPokemon').hidden = side !== 'policia' || options.length > 0;
+    const addButton = battleElement('addBattleParticipant');
+    addButton.hidden = !side;
+    addButton.disabled = !options.length || !activeBattleRoom || battleTasks.has('add');
 }
 
 function renderBattleAssignments() {
     const list = document.getElementById('battleAssignments');
     if (!list || !activeBattleRoom) return;
     const userIds = [activeBattleRoom.host_user_id, ...(activeBattleRoom.member_user_ids || [])];
+    const edits = new Map([...list.querySelectorAll('select[data-user-id]')]
+        .filter(select => select.value !== select.dataset.savedSide)
+        .map(select => [select.dataset.userId, select.value]));
+    const activeControl = list.contains(document.activeElement) ? document.activeElement.dataset.userId : '';
     list.innerHTML = userIds.map(userId => {
         const user = campaignBattleUsers.find(entry => String(entry.id) === String(userId));
         const email = userId === activeBattleRoom.host_user_id
             ? activeBattleRoom.host_email || user?.email || 'Máster'
             : user?.email || String(userId);
-        const side = battleAssignedSide(activeBattleRoom, userId);
+        const savedSide = battleAssignedSide(activeBattleRoom, userId);
+        const side = edits.get(String(userId)) || savedSide;
         return `
             <label class="battle-assignment-row">
                 <span>${escapeCampaignHtml(email)}</span>
-                <select data-user-id="${escapeCampaignHtml(userId)}" aria-label="Equipo de ${escapeCampaignHtml(email)}">
+                <select data-user-id="${escapeCampaignHtml(userId)}" data-saved-side="${escapeCampaignHtml(savedSide)}" aria-label="Equipo de ${escapeCampaignHtml(email)}">
                     <option value="policia" ${side === 'policia' ? 'selected' : ''}>Policía</option>
                     <option value="master" ${side === 'master' ? 'selected' : ''}>Máster</option>
                 </select>
             </label>
         `;
     }).join('');
+    if (activeControl) {
+        [...list.querySelectorAll('select[data-user-id]')]
+            .find(select => select.dataset.userId === activeControl)?.focus({ preventScroll: true });
+    }
 }
 
 function openBattleRoom(room) {
-   if (room.host_user_id !== campaignUserKey && !room.member_user_ids?.includes(campaignUserKey)) {
-       toast('No tienes acceso a esta batalla', 'error');
-       return;
-   }
-   activeBattleRoom = room;
-   campaignState.battle = {
-       participants: Array.isArray(room.data?.participants)
-           ? room.data.participants.filter(participant =>
-               participant && typeof participant === 'object' && !Array.isArray(participant))
-           : []
-   };
-   renderBattleRoom();
+    if (room.host_user_id !== campaignUserKey && !room.member_user_ids?.includes(campaignUserKey)) {
+        toast('No tienes acceso a esta batalla', 'error');
+        return;
+    }
+    const previousRoomId = activeBattleRoom?.id;
+    if (previousRoomId !== room.id) {
+        const assignments = battleElement('battleAssignments');
+        if (assignments) assignments.replaceChildren();
+        battleElement('battleActions').open = false;
+        battleElement('battleSpeedRoll').value = '0';
+        delete battleViewScroll.room;
+        delete battleViewScroll.prepare;
+    }
+    activeBattleRoom = room;
+    applyBattleRoomUpdate(room);
+    showBattleView('room', { restore: previousRoomId === room.id });
+    if (typeof markSocialRoomVisited === 'function') markSocialRoomVisited(room.id);
+}
+
+function applyBattleRoomUpdate(room) {
+    if (activeBattleRoom?.id !== room.id || !battleElement('battleDialog')?.open) return;
+    if (room.updated_at && activeBattleRoom.updated_at && room.updated_at < activeBattleRoom.updated_at) return;
+    activeBattleRoom = room;
+    campaignState.battle = {
+        participants: Array.isArray(room.data?.participants)
+            ? room.data.participants.filter(participant =>
+                participant && typeof participant === 'object' && !Array.isArray(participant))
+            : []
+    };
+    renderBattleRoom();
 }
 
 async function handleCampaignBattleEvent(payload) {
-   if (!campaignUserKey || !document.getElementById('battleDialog')?.open) return;
-   const room = payload.new || payload.old || {};
-   if (payload.eventType === 'INSERT' && room.host_user_id !== campaignUserKey) {
-       toast('Te han invitado a una batalla', 'info');
-   }
-   if (activeBattleRoom?.id === room.id) {
-       if (room.status === 'closed') {
-           activeBattleRoom = null;
-           battleSetupRoomId = '';
-           battleSetupOpen = false;
-           document.getElementById('battleLobby').hidden = false;
-           document.getElementById('battleRoomView').hidden = true;
-           toast('El Máster cerró la sala', 'info');
-       } else {
-           battleSetupOpen = false;
-           openBattleRoom(room);
-       }
-   }
-   try {
-       await refreshCampaignBattleRooms();
-   } catch (error) {
-       console.error('Error actualizando salas de batalla', error);
-       toast(`No se pudieron actualizar las salas: ${error.message}`, 'error');
-   }
+    if (!campaignUserKey || !battleElement('battleDialog')?.open) return;
+    const room = payload.new || payload.old || {};
+    if (payload.eventType === 'INSERT' && room.host_user_id !== campaignUserKey) {
+        toast('Te han invitado a una batalla', 'info');
+    }
+    if (activeBattleRoom?.id === room.id) {
+        if (room.status === 'closed') {
+            activeBattleRoom = null;
+            showBattleView('lobby');
+            toast('El Máster cerró la sala', 'info');
+        } else {
+            applyBattleRoomUpdate(room);
+        }
+    }
+    try {
+        await refreshCampaignBattleRooms();
+    } catch (error) {
+        console.error('Error actualizando salas de batalla', error);
+    }
 }
 
 async function startCampaignBattleSubscription() {
-   if (campaignBattlesSubscription) return;
-   const generation = campaignBattleDialogGeneration;
-   const subscription = await window.Supa.subscribeCampaignBattles(
-       handleCampaignBattleEvent,
-       error => {
-           console.error('Error en la conexión en directo de batalla', error);
-           toast(`Se perdió la conexión en directo: ${error.message}`, 'error');
-       }
-   );
-   if (generation !== campaignBattleDialogGeneration ||
-       !document.getElementById('battleDialog')?.open) {
-       await subscription.unsubscribe();
-       return;
-   }
-   campaignBattlesSubscription = subscription;
-   try {
-       await subscription.ready;
-   } catch (error) {
-       if (campaignBattlesSubscription === subscription) campaignBattlesSubscription = null;
-       await subscription.unsubscribe();
-       if (generation !== campaignBattleDialogGeneration ||
-           !document.getElementById('battleDialog')?.open) return;
-       throw error;
-   }
-   if (generation !== campaignBattleDialogGeneration ||
-       !document.getElementById('battleDialog')?.open) {
-       if (campaignBattlesSubscription === subscription) campaignBattlesSubscription = null;
-       await subscription.unsubscribe();
-       return;
-   }
-   await refreshCampaignBattleRooms();
+    if (campaignBattlesSubscription) return;
+    const generation = campaignBattleDialogGeneration;
+    const stillOpen = () => generation === campaignBattleDialogGeneration && battleElement('battleDialog')?.open;
+    const subscription = await window.Supa.subscribeCampaignBattles(
+        handleCampaignBattleEvent,
+        error => {
+            if (!stillOpen()) return;
+            battleConnection = 'Conexión interrumpida';
+            renderBattleConnection();
+            toast(`Se perdió la conexión en directo. ${error.message}`, 'error');
+        }
+    );
+    if (!stillOpen()) {
+        subscription.ready.catch(() => {});
+        await subscription.unsubscribe();
+        return;
+    }
+    campaignBattlesSubscription = subscription;
+    try {
+        await subscription.ready;
+    } catch (error) {
+        if (campaignBattlesSubscription === subscription) campaignBattlesSubscription = null;
+        await subscription.unsubscribe();
+        if (stillOpen()) throw error;
+        return;
+    }
+    if (!stillOpen()) return;
+    battleConnection = 'En directo';
+    renderBattleConnection();
+    const rooms = await refreshCampaignBattleRooms();
+    const current = rooms.find(room => room.id === activeBattleRoom?.id);
+    if (current) applyBattleRoomUpdate(current);
 }
 
 async function createSharedBattle() {
-   if (!campaignUserKey || !pendingBattleInvitees.length) return;
-   const invitees = pendingBattleInvitees.map(player => player.id);
-   const teamAssignments = Object.fromEntries([
-       [campaignUserKey, 'master'],
-       ...invitees.map(userId => [userId, 'policia'])
-   ]);
-   const createButton = document.getElementById('createBattleBtn');
-   if (createButton) createButton.disabled = true;
-   let room;
-   try {
-       room = await window.Supa.createCampaignBattle(invitees, teamAssignments);
-       pendingBattleInvitees = [];
-       renderBattleInvitees();
-       openBattleRoom(room);
-   } catch (error) {
-       console.error('Error creando la sala de batalla', error);
-       toast(`No se pudo crear la sala: ${error.message}`, 'error');
-       renderBattleInvitees();
-       return;
-   }
-   try {
-       await refreshCampaignBattleRooms();
-       await startCampaignBattleSubscription();
-   } catch (error) {
-       console.error('La sala se creó, pero no se pudo cargar el tiempo real', error);
-       toast(`La sala se creó, pero no se pudo conectar en directo: ${error.message}`, 'error');
-   }
+    if (!campaignUserKey || !pendingBattleInvitees.length || battleTasks.has('create')) return;
+    const generation = campaignBattleDialogGeneration;
+    const invitees = pendingBattleInvitees.map(player => player.id);
+    const teamAssignments = Object.fromEntries([
+        [campaignUserKey, 'master'],
+        ...invitees.map(userId => [userId, 'policia'])
+    ]);
+    battleTasks.add('create');
+    renderBattleInvitees();
+    const fields = battleElement('battleCreateFields');
+    fields.disabled = true;
+    try {
+        const room = await window.Supa.createCampaignBattle(invitees, teamAssignments);
+        if (generation !== campaignBattleDialogGeneration) return;
+        pendingBattleInvitees = [];
+        battleElement('battlePlayerSelect').querySelectorAll('input').forEach(input => { input.checked = false; });
+        if (battleElement('battleDialog').dataset.view === 'create') openBattleRoom(room);
+        else toast('Sala creada', 'success');
+        await refreshCampaignBattleRooms();
+    } catch (error) {
+        console.error('Error creando la sala de batalla', error);
+        toast(`No se pudo completar la creación de la sala. ${error.message}`, 'error');
+    } finally {
+        fields.disabled = false;
+        battleTasks.delete('create');
+        renderBattleInvitees();
+    }
 }
 
 async function saveBattleAssignments() {
-    if (!battleIsMaster() || !campaignState) return;
-    const list = document.getElementById('battleAssignments');
-    const button = document.getElementById('saveBattleAssignments');
-    if (!list) return;
+    if (!battleIsMaster() || !campaignState || battleTasks.has('assign')) return;
+    const list = battleElement('battleAssignments');
+    const button = battleElement('saveBattleAssignments');
     const assignments = Object.fromEntries(
-        [...list.querySelectorAll('select[data-user-id]')].map(select => [
-            select.dataset.userId,
-            select.value
-        ])
+        [...list.querySelectorAll('select[data-user-id]')].map(select => [select.dataset.userId, select.value])
     );
     if (Object.values(assignments).some(side => side !== 'policia' && side !== 'master')) {
         toast('Selecciona un equipo válido para cada jugador', 'info');
         return;
     }
-    if (button) button.disabled = true;
+    battleTasks.add('assign');
+    button.disabled = true;
     try {
-        const updatedRoom = await window.Supa.setCampaignBattleTeams(
-            activeBattleRoom.id,
-            assignments
-        );
-        battleSetupOpen = false;
-        openBattleRoom(updatedRoom);
+        const updatedRoom = await window.Supa.setCampaignBattleTeams(activeBattleRoom.id, assignments);
+        applyBattleRoomUpdate(updatedRoom);
         toast('Equipos actualizados', 'success');
     } catch (error) {
         console.error('Error guardando los equipos de batalla', error);
-        toast(`No se pudieron guardar los equipos: ${error.message}`, 'error');
+        toast(`No se pudieron guardar los equipos. ${error.message}`, 'error');
     } finally {
-        if (button) button.disabled = false;
+        battleTasks.delete('assign');
+        button.disabled = false;
     }
 }
 
 async function closeSharedBattle() {
-   if (!battleIsMaster()) return;
-   const roomId = activeBattleRoom.id;
-   const closeButton = document.getElementById('closeSharedBattleBtn');
-   if (closeButton) closeButton.disabled = true;
-   try {
-       await window.Supa.closeCampaignBattle(roomId);
-       activeBattleRoom = null;
-       battleSetupRoomId = '';
-       battleSetupOpen = false;
-       document.getElementById('battleLobby').hidden = false;
-       document.getElementById('battleRoomView').hidden = true;
-       await refreshCampaignBattleRooms();
-   } catch (error) {
-       console.error('Error cerrando la sala de batalla', error);
-       toast(`No se pudo cerrar la sala: ${error.message}`, 'error');
-   } finally {
-       if (closeButton) closeButton.disabled = false;
-   }
+    if (!battleIsMaster() || battleTasks.has('close')) return;
+    if (!confirm('¿Cerrar esta sala para todos los participantes?')) return;
+    const roomId = activeBattleRoom.id;
+    const closeButton = battleElement('closeSharedBattleBtn');
+    closeButton.disabled = true;
+    battleTasks.add('close');
+    try {
+        await window.Supa.closeCampaignBattle(roomId);
+        if (activeBattleRoom?.id === roomId) {
+            activeBattleRoom = null;
+            showBattleView('lobby');
+        }
+        await refreshCampaignBattleRooms();
+    } catch (error) {
+        console.error('Error cerrando la sala de batalla', error);
+        toast(`No se pudo cerrar la sala. ${error.message}`, 'error');
+    } finally {
+        battleTasks.delete('close');
+        closeButton.disabled = false;
+    }
 }
 
-async function openBattle() {
-   if (!campaignUserKey) return;
-   const dialog = document.getElementById('battleDialog');
-   if (!dialog?.open) dialog?.showModal();
-   const generation = ++campaignBattleDialogGeneration;
-   activeBattleRoom = null;
-   battleSetupRoomId = '';
-   battleSetupOpen = false;
-   document.getElementById('battleLobby').hidden = false;
-   document.getElementById('battleRoomView').hidden = true;
-   pendingBattleInvitees = [];
-   renderBattleInvitees();
-   const [playersResult, roomsResult] = await Promise.allSettled([
-       loadBattlePlayers(),
-       refreshCampaignBattleRooms()
-   ]);
-   if (playersResult.status === 'rejected') {
-       console.error('Error cargando jugadores para batalla', playersResult.reason);
-       toast(`No se pudieron cargar los jugadores: ${playersResult.reason.message}`, 'error');
-   }
-   if (roomsResult.status === 'rejected') {
-       console.error('Error cargando salas de batalla', roomsResult.reason);
-       toast(`No se pudieron cargar las salas: ${roomsResult.reason.message}`, 'error');
-       document.getElementById('battleRoomList').innerHTML = '<p class="muted">No se pudieron cargar las salas.</p>';
-       return;
-   }
-   if (generation !== campaignBattleDialogGeneration || !dialog?.open) return;
-   try {
-       await startCampaignBattleSubscription();
-   } catch (error) {
-       console.error('Error conectando a tiempo real con las batallas', error);
-       toast(`No se pudo conectar a las batallas en directo: ${error.message}`, 'error');
-   }
+async function openBattle({ roomId = '', returnTo = null } = {}) {
+    if (!campaignUserKey) {
+        const user = await getCampaignUser();
+        if (user) setCampaignUser(user);
+    }
+    if (!campaignUserKey) {
+        returnTo?.();
+        return;
+    }
+    const dialog = battleElement('battleDialog');
+    if (!dialog || dialog.open) return;
+    battleReturnTo = returnTo;
+    battleConnection = 'Conectando…';
+    const generation = ++campaignBattleDialogGeneration;
+    const list = battleElement('battleRoomList');
+    list.innerHTML = '<p class="muted" role="status">Cargando salas…</p>';
+    dialog.showModal();
+    showBattleView('lobby', { restore: false });
+    loadBattlePlayers();
+    try {
+        const rooms = await refreshCampaignBattleRooms();
+        if (generation !== campaignBattleDialogGeneration || !dialog.open) return;
+        if (roomId) {
+            const room = rooms.find(entry => entry.id === roomId);
+            if (room) openBattleRoom(room);
+            else toast('Esta sala ya no está disponible.', 'info');
+        }
+    } catch (error) {
+        if (generation !== campaignBattleDialogGeneration) return;
+        console.error('Error cargando salas de batalla', error);
+        list.innerHTML = '<p class="muted">No se pudieron cargar las salas.</p>';
+    }
+    if (generation !== campaignBattleDialogGeneration || !dialog.open) return;
+    try {
+        await startCampaignBattleSubscription();
+    } catch (error) {
+        if (generation !== campaignBattleDialogGeneration || !dialog.open) return;
+        battleConnection = 'Sin conexión en directo';
+        renderBattleConnection();
+        console.error('Error conectando a tiempo real con las batallas', error);
+        toast(`No se pudo conectar a las batallas en directo. ${error.message}`, 'error');
+    }
 }
 
 function resetCampaignBattleSession() {
-   campaignBattleDialogGeneration += 1;
-   const subscription = campaignBattlesSubscription;
-   campaignBattlesSubscription = null;
-   if (subscription?.unsubscribe) {
-       subscription.unsubscribe().catch(error => console.error('Error cerrando la suscripción de batalla', error));
-   }
-   activeBattleRoom = null;
-   battleDetailContext = null;
-   battleSetupRoomId = '';
-   battleSetupOpen = false;
-   campaignBattleRooms = [];
-   campaignBattleUsers = [];
-   pendingBattleInvitees = [];
-   const lobby = document.getElementById('battleLobby');
-   const view = document.getElementById('battleRoomView');
-   if (lobby) lobby.hidden = false;
-   if (view) view.hidden = true;
-   renderBattleRooms();
-   renderBattleInvitees();
+    campaignBattleDialogGeneration += 1;
+    const subscription = campaignBattlesSubscription;
+    campaignBattlesSubscription = null;
+    if (subscription?.unsubscribe) {
+        subscription.unsubscribe().catch(error => console.error('Error cerrando la suscripción de batalla', error));
+    }
+    activeBattleRoom = null;
+    battleDetailContext = null;
+    campaignBattleRooms = [];
+    campaignBattleUsers = [];
+    pendingBattleInvitees = [];
+    battleViewScroll = {};
+    document.querySelectorAll?.('#battlePlayerSelect input').forEach(input => { input.checked = false; });
+    const lobby = battleElement('battleLobby');
+    const view = battleElement('battleRoomView');
+    if (lobby) lobby.hidden = false;
+    if (view) view.hidden = true;
+    renderBattleRooms();
+    renderBattleInvitees();
+}
+
+function renderBattleTeam() {
+    const list = battleElement('battleTeamPokemon');
+    const count = teamCount();
+    battleElement('battleTeamCount').textContent = `${count} de 6 en el equipo activo`;
+    list.innerHTML = db.length ? db.map(pokemon => `
+        <button type="button" class="btn battle-team-option" data-pokemon-id="${escapeCampaignHtml(pokemon.id)}"
+                aria-pressed="${!!pokemon.inTeam}">
+            ${teamIconSVG(pokemon.inTeam)}
+            <span>${escapeCampaignHtml(battleName(pokemon))}</span>
+        </button>
+    `).join('') : '<p class="muted">La caja está vacía. Añade un Pokémon a la caja antes de preparar el equipo.</p>';
+}
+
+function backInBattle() {
+    const view = battleElement('battleDialog').dataset.view;
+    if (view === 'team') {
+        renderBattlePokemonSelect();
+        showBattleView('prepare');
+    } else if (view === 'prepare') {
+        showBattleView('room');
+    } else if (view === 'lobby') {
+        battleElement('battleDialog').close();
+    } else {
+        activeBattleRoom = null;
+        showBattleView('lobby');
+    }
 }
 
 function setupBattleForm() {
-   const playerSelect = document.getElementById('battlePlayerSelect');
-   const inviteButton = document.getElementById('addBattlePlayerBtn');
-   const setupDetails = document.getElementById('battleSetupDetails');
-   document.getElementById('nextBattleTurn')?.addEventListener('click', async event => {
-       const button = event.currentTarget;
-       const room = activeBattleRoom;
-       const ordered = battleOrderParticipants(campaignState?.battle?.participants || []);
-       const currentId = battleCurrentTurnParticipantId(room, ordered);
-       const nextId = battleNextTurnParticipantId(ordered, currentId);
-       if (!room || !nextId) return;
+    const dialog = battleElement('battleDialog');
+    if (!dialog) return;
+    dialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        backInBattle();
+    });
+    battleElement('battleViewBack').addEventListener('click', backInBattle);
+    battleElement('openBattleCreate').addEventListener('click', () => {
+        const user = campaignBattleRooms.find(room => room.host_user_id === campaignUserKey)?.host_email;
+        battleElement('battleInviteeHost').textContent = user ? `Máster: ${user}` : 'Tú (Máster)';
+        renderBattleInvitees();
+        showBattleView('create');
+        if (!campaignBattleUsers.length) loadBattlePlayers();
+    });
+    battleElement('openBattlePreparation').addEventListener('click', () => {
+        battleElement('battleActions').open = false;
+        renderBattleRoom();
+        showBattleView('prepare');
+    });
+    battleElement('manageBattleTeam').addEventListener('click', () => {
+        renderBattleTeam();
+        showBattleView('team');
+    });
+    battleElement('returnToBattlePreparation').addEventListener('click', backInBattle);
+    battleElement('battleTeamPokemon').addEventListener('click', event => {
+        const button = event.target.closest('[data-pokemon-id]');
+        if (!button) return;
+        const pokemon = db.find(entry => String(entry.id) === button.dataset.pokemonId);
+        if (!pokemon) return;
+        toggleTeam(pokemon);
+        button.setAttribute('aria-pressed', String(!!pokemon.inTeam));
+        button.querySelector('.team-icon').outerHTML = teamIconSVG(pokemon.inTeam);
+        battleElement('battleTeamCount').textContent = `${teamCount()} de 6 en el equipo activo`;
+    });
+    battleElement('battlePlayerSelect').addEventListener('change', event => {
+        const ids = new Set([...event.currentTarget.querySelectorAll('input:checked')].map(input => input.value));
+        pendingBattleInvitees = campaignBattleUsers.filter(user => ids.has(String(user.id)));
+        renderBattleInvitees();
+    });
+    battleElement('createBattleBtn').addEventListener('click', createSharedBattle);
+    battleElement('saveBattleAssignments').addEventListener('click', saveBattleAssignments);
+    battleElement('closeSharedBattleBtn').addEventListener('click', closeSharedBattle);
+    battleElement('nextBattleTurn').addEventListener('click', async event => {
+        if (battleTasks.has('turn')) return;
+        const button = event.currentTarget;
+        const room = activeBattleRoom;
+        const ordered = battleOrderParticipants(campaignState?.battle?.participants || []);
+        const currentId = battleCurrentTurnParticipantId(room, ordered);
+        const nextId = battleNextTurnParticipantId(ordered, currentId);
+        const current = ordered.find(participant => participant.id === currentId);
+        if (!room || !nextId || !battleCanAdvanceTurn(room, campaignUserKey, current)) return;
+        battleTasks.add('turn');
+        button.disabled = true;
+        try {
+            const updatedRoom = await window.Supa.nextCampaignBattleTurn(room.id, currentId, nextId);
+            applyBattleRoomUpdate(updatedRoom);
+        } catch (error) {
+            console.error('Error avanzando el turno de batalla', error);
+            toast(`No se pudo avanzar el turno. ${error.message}`, 'error');
+        } finally {
+            battleTasks.delete('turn');
+            renderBattleRoom();
+        }
+    });
 
-       button.disabled = true;
-       try {
-           const updatedRoom = await window.Supa.nextCampaignBattleTurn(room.id, currentId, nextId);
-           openBattleRoom(updatedRoom);
-       } catch (error) {
-           console.error('Error avanzando el turno de batalla', error);
-           toast(`No se pudo avanzar el turno: ${error.message}`, 'error');
-       } finally {
-           const currentRoom = activeBattleRoom;
-           const currentOrder = battleOrderParticipants(campaignState?.battle?.participants || []);
-           const currentId = battleCurrentTurnParticipantId(currentRoom, currentOrder);
-           const currentParticipant = currentOrder.find(participant => participant.id === currentId);
-           const available = currentOrder.length > 1 &&
-               battleCanAdvanceTurn(currentRoom, campaignUserKey, currentParticipant);
-           button.hidden = !available;
-           button.disabled = !available;
-       }
-   });
-
-   setupDetails?.addEventListener('toggle', () => {
-       if (!activeBattleRoom || battleSetupRoomId !== activeBattleRoom.id) return;
-       battleSetupOpen = setupDetails.open;
-       const summary = setupDetails.querySelector('summary');
-       if (summary) {
-           summary.textContent = battleSetupOpen
-               ? 'Ocultar controles de preparación'
-               : 'Gestionar equipos y Pokémon';
-       }
-   });
-   inviteButton?.addEventListener('click', () => {
-       const option = playerSelect?.selectedOptions?.[0];
-       const id = playerSelect?.value;
-       if (!id || !option) return;
-       if (pendingBattleInvitees.some(player => player.id === id)) {
-           toast('Ese jugador ya está invitado', 'info');
-           return;
-       }
-       pendingBattleInvitees.push({ id, email: option.textContent });
-       renderBattleInvitees();
-   });
-   document.getElementById('createBattleBtn')?.addEventListener('click', createSharedBattle);
-   document.getElementById('saveBattleAssignments')?.addEventListener('click', saveBattleAssignments);
-   document.getElementById('backToBattleLobby')?.addEventListener('click', async () => {
-       activeBattleRoom = null;
-       battleSetupRoomId = '';
-       battleSetupOpen = false;
-       document.getElementById('battleLobby').hidden = false;
-       document.getElementById('battleRoomView').hidden = true;
-       try {
-           await refreshCampaignBattleRooms();
-       } catch (error) {
-           console.error('Error cargando salas de batalla', error);
-           toast(`No se pudieron cargar las salas: ${error.message}`, 'error');
-       }
-   });
-   document.getElementById('closeSharedBattleBtn')?.addEventListener('click', closeSharedBattle);
-   document.getElementById('addBattleParticipant')?.addEventListener('click', async () => {
-       if (!activeBattleRoom || !campaignState) return;
-       const sideValue = battleAssignedSide(activeBattleRoom, campaignUserKey);
-       if (sideValue !== 'policia' && sideValue !== 'master') {
-           toast('El Máster debe asignarte un equipo antes de añadir Pokémon', 'info');
-           return;
-       }
-       const pokemon = battleEligiblePokemon(sideValue).find(entry =>
-           entry.id === document.getElementById('battlePokemonSelect').value
-       );
-       if (!pokemon) {
-           toast('Selecciona un Pokémon válido para este equipo', 'info');
-           return;
-       }
-       const participants = campaignState.battle.participants;
-       if (sideValue === 'policia' && participants.some(entry =>
-           entry.ownerUserId === campaignUserKey &&
-           entry.side === 'policia' &&
-           entry.pokemonId === pokemon.id
-       )) {
-           toast('Ya has añadido ese Pokémon a tu equipo', 'info');
-           return;
-       }
-       const rollValue = Number(document.getElementById('battleSpeedRoll').value || 0);
-       if (!Number.isFinite(rollValue) || rollValue < 0) {
-           toast('El dado de velocidad debe ser un número igual o mayor que cero', 'info');
-           return;
-       }
-       const roll = rollValue;
-       const addButton = document.getElementById('addBattleParticipant');
-       if (addButton) addButton.disabled = true;
-       try {
-           const updatedRoom = await window.Supa.addCampaignBattleParticipant(activeBattleRoom.id, {
-               pokemonId: pokemon.id,
-               roll
-           });
-           battleSetupOpen = false;
-           openBattleRoom(updatedRoom);
-       } catch (error) {
-           console.error('Error añadiendo un Pokémon a la batalla', error);
-           toast(`No se pudo añadir el Pokémon: ${error.message}`, 'error');
-       } finally {
-           if (addButton) addButton.disabled = false;
-       }
-   });
+    battleElement('addBattleParticipant').addEventListener('click', async event => {
+        const room = activeBattleRoom;
+        if (!room || !campaignState || battleTasks.has('add')) return;
+        const side = battleAssignedSide(room, campaignUserKey);
+        if (side !== 'policia' && side !== 'master') {
+            toast('El Máster debe asignarte un equipo antes de añadir Pokémon', 'info');
+            return;
+        }
+        const pokemon = battleEligiblePokemon(side).find(entry =>
+            String(entry.id) === battleElement('battlePokemonSelect').value
+        );
+        if (!pokemon) {
+            toast('Selecciona un Pokémon válido para este equipo', 'info');
+            return;
+        }
+        if (side === 'policia' && campaignState.battle.participants.some(entry =>
+            entry.ownerUserId === campaignUserKey && entry.side === 'policia' && entry.pokemonId === pokemon.id
+        )) {
+            toast('Ya has añadido ese Pokémon a tu equipo', 'info');
+            return;
+        }
+        const roll = Number(battleElement('battleSpeedRoll').value || 0);
+        if (!Number.isFinite(roll) || roll < 0) {
+            toast('El dado de velocidad debe ser un número igual o mayor que cero', 'info');
+            return;
+        }
+        battleTasks.add('add');
+        event.currentTarget.disabled = true;
+        try {
+            const updatedRoom = await window.Supa.addCampaignBattleParticipant(room.id, { pokemonId: pokemon.id, roll });
+            applyBattleRoomUpdate(updatedRoom);
+            if (activeBattleRoom?.id === room.id && dialog.dataset.view === 'prepare') showBattleView('room');
+        } catch (error) {
+            console.error('Error añadiendo un Pokémon a la batalla', error);
+            toast(`No se pudo añadir el Pokémon. ${error.message}`, 'error');
+        } finally {
+            battleTasks.delete('add');
+            renderBattlePokemonSelect();
+        }
+    });
 }

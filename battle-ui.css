@@ -1,0 +1,225 @@
+#battleDialog {
+    width: min(760px, calc(100vw - 24px));
+    max-width: 100%;
+    max-height: none;
+}
+
+#battleDialog .battle-modal {
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+.battle-modal > header {
+    gap: 8px;
+}
+
+.battle-modal > header h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: 18px;
+}
+
+.battle-modal h3 {
+    margin: 0 0 8px;
+    font-size: 15px;
+}
+
+#battleDialog .battle-content {
+    max-height: none;
+    min-height: 0;
+    overscroll-behavior: contain;
+    scroll-padding-block: 12px;
+}
+
+.battle-dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    flex: 0 0 auto;
+    padding: 8px 16px 12px;
+    border-top: 1px solid rgba(255,255,255,.12);
+}
+
+.battle-dialog-footer:not(:has(> button:not([hidden]))) {
+    display: none;
+}
+
+#battleDialog:not([data-view="lobby"]) [data-battle-footer="lobby"],
+#battleDialog:not([data-view="room"]) [data-battle-footer="room"],
+#battleDialog:not([data-view="create"]) [data-battle-footer="create"],
+#battleDialog:not([data-view="prepare"]) [data-battle-footer="prepare"],
+#battleDialog:not([data-view="team"]) [data-battle-footer="team"] {
+    display: none;
+}
+
+#battleDialog:has(.battle-dialog-footer > button:not([hidden]))[data-view="room"]:has(#nextBattleTurn[hidden]) .battle-dialog-footer,
+#battleDialog[data-view="prepare"]:has(#addBattleParticipant[hidden]) .battle-dialog-footer {
+    display: none;
+}
+
+#battleDialog :is(.btn, select, input[type="number"]) {
+    min-height: 44px;
+}
+
+.battle-player-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    gap: 6px;
+}
+
+.battle-player-option,
+.battle-team-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 8px;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 8px;
+    background: rgba(255,255,255,.045);
+    overflow-wrap: anywhere;
+}
+
+.battle-player-option input[type="checkbox"] {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+}
+
+.battle-player-option:has(input:checked),
+.battle-team-option[aria-pressed="true"] {
+    border-color: var(--ring);
+    background: rgba(59,130,246,.18);
+}
+
+#battlePlayersStatus:empty,
+#battleInviteeList:empty {
+    display: none;
+}
+
+#battleCreateView h3 {
+    margin-top: 12px;
+}
+
+.battle-room-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+}
+
+.battle-room-toolbar p {
+    min-width: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.battle-room-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.battle-actions {
+    position: relative;
+}
+
+.battle-actions summary {
+    display: grid;
+    min-width: 44px;
+    padding-inline: 8px;
+    list-style: none;
+    place-items: center;
+}
+
+.battle-actions summary::-webkit-details-marker {
+    display: none;
+}
+
+.battle-actions-menu {
+    position: absolute;
+    z-index: 3;
+    top: calc(100% + 4px);
+    right: 0;
+    padding: 6px;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 10px;
+    background: #0e1631;
+    white-space: nowrap;
+}
+
+.battle-setup {
+    margin: 0;
+}
+
+.battle-setup .battle-add {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 8px;
+    margin: 0;
+}
+
+.battle-setup .battle-add .field {
+    min-width: 0;
+    margin: 4px 0 8px;
+}
+
+.battle-setup .battle-add :is(select, input) {
+    grid-area: auto;
+    width: 100%;
+    min-width: 0;
+}
+
+.battle-setup .battle-assignment-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+}
+
+.battle-setup .battle-assignment-row {
+    grid-template-columns: minmax(0, 1fr) minmax(92px, auto);
+}
+
+.battle-card .battle-remove {
+    width: 44px;
+    height: 44px;
+}
+
+.battle-card-open {
+    min-height: 44px;
+}
+
+@media (max-width: 540px) {
+    .battle-modal > header,
+    #battleDialog .battle-content,
+    .battle-dialog-footer {
+        padding-inline: 10px;
+    }
+
+    .battle-dialog-footer .btn {
+        flex: 1;
+    }
+
+    #battleDialog[data-view="prepare"] {
+        bottom: env(safe-area-inset-bottom);
+        margin-bottom: 0;
+    }
+
+    .battle-card {
+        gap: 4px;
+        padding-inline: 6px;
+    }
+
+    .battle-speed-doubles {
+        max-width: 52px;
+    }
+
+    .battle-speed-double-bubble {
+        width: 21px;
+        height: 21px;
+    }
+
+    .battle-speed-double-bubble img {
+        width: 17px;
+        height: 17px;
+    }
+}

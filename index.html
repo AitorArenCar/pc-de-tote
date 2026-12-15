@@ -25,6 +25,7 @@
     <link rel="stylesheet" href="bag-mobile.css" />
     <link rel="stylesheet" href="master-notes-mobile.css" />
     <link rel="stylesheet" href="social.css" />
+    <link rel="stylesheet" href="battle-ui.css" />
 </head>
 
 <body>
@@ -554,57 +555,79 @@
   </div>
 </dialog>
 
-<dialog id="battleDialog" class="campaign-dialog battle-dialog">
+<dialog id="battleDialog" class="campaign-dialog battle-dialog" aria-labelledby="battleDialogTitle" data-view="lobby">
   <div class="modal battle-modal">
     <header>
-      <h2 style="margin:0;font-size:18px">Batalla</h2>
-      <div class="spacer"></div>
+      <button id="battleViewBack" type="button" class="btn" hidden>Atrás</button>
+      <h2 id="battleDialogTitle" tabindex="-1">Batallas</h2>
       <button id="closeBattle" type="button" class="btn">Cerrar</button>
     </header>
     <div class="content battle-content">
-      <div id="battleLobby" class="battle-lobby">
-        <div class="battle-invite-controls">
-          <label for="battlePlayerSelect">Invitar jugadores</label>
-          <div class="battle-invite-row">
-            <select id="battlePlayerSelect" aria-label="Jugador para invitar"></select>
-            <button id="addBattlePlayerBtn" type="button" class="btn">Añadir jugador</button>
-          </div>
-          <div id="battleInviteeList" class="battle-invitees"></div>
-          <button id="createBattleBtn" type="button" class="btn btn-primary">Crear sala</button>
-        </div>
+      <section id="battleLobby" class="battle-lobby" data-battle-view="lobby">
         <section class="battle-rooms-section">
-          <h3>Salas activas</h3>
+          <h3>Salas activas e invitaciones</h3>
           <div id="battleRoomList" class="battle-room-list" aria-live="polite"></div>
         </section>
-      </div>
-      <div id="battleRoomView" class="battle-room-view" hidden>
+      </section>
+      <section id="battleCreateView" data-battle-view="create" hidden>
+        <fieldset class="battle-invite-controls" id="battleCreateFields">
+          <legend>Invitar jugadores</legend>
+          <div id="battlePlayerSelect" class="battle-player-list"></div>
+          <p id="battlePlayersStatus" class="muted" role="status"></p>
+        </fieldset>
+        <h3>Participantes</h3>
+        <p id="battleInviteeHost" class="muted"></p>
+        <div id="battleInviteeList" class="battle-invitees" aria-live="polite"></div>
+      </section>
+      <section id="battleRoomView" class="battle-room-view" data-battle-view="room" hidden>
         <div class="battle-room-toolbar">
-          <button id="backToBattleLobby" type="button" class="btn">Salas</button>
           <p id="battleRoomStatus" class="muted small"></p>
-          <button id="closeSharedBattleBtn" type="button" class="btn danger" hidden>Cerrar sala</button>
-        </div>
-        <details id="battleSetupDetails" class="battle-setup" hidden>
-          <summary>Gestionar equipos y Pokémon</summary>
-          <div class="battle-setup-content">
-            <div id="battleAssignmentControls" class="battle-assignment" hidden>
-              <strong>Equipos asignados por el Máster</strong>
-              <div id="battleAssignments" class="battle-assignment-list"></div>
-              <button id="saveBattleAssignments" type="button" class="btn">Guardar equipos</button>
-            </div>
-            <div id="battleAddControls" class="battle-add" hidden>
-              <div id="battleAssignedTeam" class="battle-assigned-team"></div>
-              <select id="battlePokemonSelect" aria-label="Tus Pokémon"></select>
-              <input id="battleSpeedRoll" type="number" min="0" value="0" placeholder="Dado de velocidad" aria-label="Dado de velocidad" />
-              <button id="addBattleParticipant" type="button" class="btn btn-primary">Añadir</button>
-            </div>
-            <p id="battleReadOnlyMessage" class="muted small" hidden>El Máster aún no te ha asignado un equipo.</p>
+          <div class="battle-room-actions">
+            <button id="openBattlePreparation" type="button" class="btn">Preparar</button>
+            <details id="battleActions" class="battle-actions" hidden>
+              <summary class="btn" aria-label="Acciones de la sala">⋯</summary>
+              <div class="battle-actions-menu">
+                <button id="closeSharedBattleBtn" type="button" class="btn danger">Cerrar sala</button>
+              </div>
+            </details>
           </div>
-        </details>
-        <div class="battle-turn-controls">
-          <button id="nextBattleTurn" type="button" class="btn btn-primary" aria-label="Avanzar al siguiente turno" hidden disabled>Siguiente turno →</button>
         </div>
+        <h3>Orden de velocidad</h3>
         <div id="battleOrder" class="battle-list" aria-live="polite"></div>
-      </div>
+      </section>
+      <section id="battleSetupDetails" class="battle-setup" data-battle-view="prepare" hidden>
+        <div id="battleAssignmentControls" class="battle-assignment" hidden>
+          <h3>Equipos asignados por el Máster</h3>
+          <div id="battleAssignments" class="battle-assignment-list"></div>
+          <button id="saveBattleAssignments" type="button" class="btn">Guardar equipos</button>
+        </div>
+        <div id="battleAddControls" class="battle-add" hidden>
+          <div class="field">
+            <label for="battlePokemonSelect">Tus Pokémon</label>
+            <select id="battlePokemonSelect"></select>
+          </div>
+          <div class="field">
+            <label for="battleSpeedRoll">Dado de velocidad</label>
+            <input id="battleSpeedRoll" type="number" min="0" value="0" inputmode="numeric" />
+          </div>
+        </div>
+        <div id="battleNoPokemon" hidden>
+          <p class="muted">Añade Pokémon a tu equipo activo para poder usarlos en esta batalla.</p>
+          <button id="manageBattleTeam" type="button" class="btn">Gestionar equipo</button>
+        </div>
+        <p id="battleReadOnlyMessage" class="muted small" hidden>El Máster aún no te ha asignado un equipo.</p>
+      </section>
+      <section id="battleTeamView" data-battle-view="team" hidden>
+        <p id="battleTeamCount" class="muted" role="status"></p>
+        <div id="battleTeamPokemon" class="battle-player-list"></div>
+      </section>
+    </div>
+    <div class="battle-dialog-footer">
+      <button id="openBattleCreate" type="button" class="btn btn-primary" data-battle-footer="lobby">Crear sala</button>
+      <button id="createBattleBtn" type="button" class="btn btn-primary" data-battle-footer="create" disabled>Crear sala</button>
+      <button id="nextBattleTurn" type="button" class="btn btn-primary" data-battle-footer="room" hidden disabled>Siguiente turno →</button>
+      <button id="addBattleParticipant" type="button" class="btn btn-primary" data-battle-footer="prepare" disabled>Añadir Pokémon</button>
+      <button id="returnToBattlePreparation" type="button" class="btn btn-primary" data-battle-footer="team">Volver a preparar</button>
     </div>
   </div>
 </dialog>
