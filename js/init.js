@@ -5,6 +5,7 @@
 document.addEventListener('DOMContentLoaded', async () => {
     // Inicializar referencias DOM
     $grid = document.getElementById('grid');
+    if (!$grid) return;
     $empty = document.getElementById('empty');
     $dialog = document.getElementById('addDialog');
     $closeDialog = document.getElementById('closeDialog');

@@ -176,3 +176,10 @@
         border-radius: 16px 16px 0 0;
     }
 }
+
+@media (min-width: 500px) and (max-height: 500px) {
+    .collection-filter-fields {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: min(100%, 460px);
+    }
+}

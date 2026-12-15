@@ -25,7 +25,8 @@ function setupMenuEvents() {
     document.getElementById('sideMenuBgClear')?.addEventListener('click', () => {
         window.setBackgroundDataUrl?.(null);
     });
-    document.getElementById('manageBoxesBtn')?.addEventListener('click', () => {
+    document.getElementById('manageBoxesBtn')?.addEventListener('click', event => {
+        event.stopPropagation();
         $boxSwitchBtn.focus({ preventScroll: true });
         if ($boxSwitchMenu.hidden) $boxSwitchBtn.click();
     });

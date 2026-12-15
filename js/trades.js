@@ -300,6 +300,7 @@ function openTradeInbox(tab = 'received', { returnTo = null, tradeId = '' } = {}
 }
 
 function setupTradeEvents() {
+    if (!tradeElement('tradeMyPicker') || !tradeElement('tradeTargetPicker')) return;
     const refreshMine = setupTradePicker('tradeMyPicker', () => db, () => currentBoxName, 'myPokemonId');
     const refreshTarget = setupTradePicker('tradeTargetPicker',
         () => currentTradeState.selectedUserPokemonList, () => currentTradeState.selectedUserBoxName, 'targetPokemonId');
