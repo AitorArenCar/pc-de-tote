@@ -18,7 +18,7 @@
     <link rel="apple-touch-icon" sizes="144x144" href="images/icons/apple-touch-icon-144x144.png">
     <link rel="apple-touch-icon" sizes="152x152" href="images/icons/apple-touch-icon-152x152.png">
 
-    <link rel="stylesheet" href="styles.css?v=2" />
+    <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 
 <body>
@@ -522,31 +522,51 @@
     <header>
       <h2 style="margin:0;font-size:18px">Batalla</h2>
       <div class="spacer"></div>
-      <button id="clearBattleBtn" type="button" class="btn danger">Limpiar</button>
       <button id="closeBattle" type="button" class="btn">Cerrar</button>
     </header>
     <div class="content battle-content">
-      <div class="battle-add">
-        <select id="battleSide">
-          <option value="ally">Aliado</option>
-          <option value="enemy">Enemigo</option>
-        </select>
-        <select id="battlePokemonSelect" aria-label="Pokémon propio"></select>
-        <input id="battleEnemyName" type="text" placeholder="Nombre del enemigo" hidden />
-        <input id="battleEnemySpeed" type="number" min="0" value="0" placeholder="Velocidad" hidden />
-        <input id="battleSpeedRoll" type="number" value="0" placeholder="Dado de velocidad" />
-        <button id="addBattleParticipant" type="button" class="btn btn-primary">Añadir</button>
+      <div id="battleLobby" class="battle-lobby">
+        <div class="battle-invite-controls">
+          <label for="battlePlayerSelect">Invitar jugadores</label>
+          <div class="battle-invite-row">
+            <select id="battlePlayerSelect" aria-label="Jugador para invitar"></select>
+            <button id="addBattlePlayerBtn" type="button" class="btn">Añadir jugador</button>
+          </div>
+          <div id="battleInviteeList" class="battle-invitees"></div>
+          <button id="createBattleBtn" type="button" class="btn btn-primary">Crear sala</button>
+        </div>
+        <section class="battle-rooms-section">
+          <h3>Salas activas</h3>
+          <div id="battleRoomList" class="battle-room-list" aria-live="polite"></div>
+        </section>
       </div>
-      <div id="battleOrder" class="battle-order"></div>
-      <div class="battle-columns">
-        <section>
-          <h3>Aliados</h3>
-          <div id="battleAllies" class="battle-team"></div>
-        </section>
-        <section>
-          <h3>Enemigos</h3>
-          <div id="battleEnemies" class="battle-team"></div>
-        </section>
+      <div id="battleRoomView" class="battle-room-view" hidden>
+        <div class="battle-room-toolbar">
+          <button id="backToBattleLobby" type="button" class="btn">Salas</button>
+          <p id="battleRoomStatus" class="muted small"></p>
+          <button id="closeSharedBattleBtn" type="button" class="btn danger" hidden>Cerrar sala</button>
+        </div>
+        <details id="battleSetupDetails" class="battle-setup" hidden>
+          <summary>Gestionar equipos y Pokémon</summary>
+          <div class="battle-setup-content">
+            <div id="battleAssignmentControls" class="battle-assignment" hidden>
+              <strong>Equipos asignados por el Máster</strong>
+              <div id="battleAssignments" class="battle-assignment-list"></div>
+              <button id="saveBattleAssignments" type="button" class="btn">Guardar equipos</button>
+            </div>
+            <div id="battleAddControls" class="battle-add" hidden>
+              <div id="battleAssignedTeam" class="battle-assigned-team"></div>
+              <select id="battlePokemonSelect" aria-label="Tus Pokémon"></select>
+              <input id="battleSpeedRoll" type="number" min="0" value="0" placeholder="Dado de velocidad" aria-label="Dado de velocidad" />
+              <button id="addBattleParticipant" type="button" class="btn btn-primary">Añadir</button>
+            </div>
+            <p id="battleReadOnlyMessage" class="muted small" hidden>El Máster aún no te ha asignado un equipo.</p>
+          </div>
+        </details>
+        <div class="battle-turn-controls">
+          <button id="nextBattleTurn" type="button" class="btn btn-primary" aria-label="Avanzar al siguiente turno" hidden disabled>Siguiente turno →</button>
+        </div>
+        <div id="battleOrder" class="battle-list" aria-live="polite"></div>
       </div>
     </div>
   </div>

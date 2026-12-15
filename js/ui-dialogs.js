@@ -209,6 +209,9 @@ function setupConfirmBtn() {
                     setDirty(true);
                 }
                 render();
+                document.dispatchEvent(new CustomEvent('pokemon-updated', {
+                    detail: { id: db[idx].id }
+                }));
             }
 
             editMode = false;

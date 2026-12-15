@@ -17,11 +17,11 @@ const {
   `${source}\n({ campaignAccountAllowed, isMasterNoteReminderEligible, isMasterNoteReminderPending, markMasterNoteReminderSeen })`
 );
 
-test('campaign and mobile preview access is limited to signed-in account email prefixes', () => {
+test('campaign and mobile preview access is available to every signed-in email account', () => {
   assert.equal(campaignAccountAllowed('aitorarencar@example.com'), true);
   assert.equal(campaignAccountAllowed('AitorArencar-team@example.com'), true);
-  assert.equal(campaignAccountAllowed('other@example.com'), false);
-  assert.equal(campaignAccountAllowed('other@aitorarencar.com'), false);
+  assert.equal(campaignAccountAllowed('other@example.com'), true);
+  assert.equal(campaignAccountAllowed('other@aitorarencar.com'), true);
   assert.equal(campaignAccountAllowed(''), false);
 });
 

@@ -52,7 +52,7 @@ function pokemonLinkLabel(entry) {
     return `${entry.nickname ? entry.nickname + ' · ' : ''}${cap(entry.name)}${entry.shiny ? ' ★' : ''} (#${entry.dexId}${entry.num ? ' · Nº ' + entry.num : ''})`;
 }
 
-function setupPokemonLinks(p, container) {
+function setupPokemonLinks(p, container, options = {}) {
     const linked = linkedPokemon(p);
     const name = container.querySelector('.detail-title-name');
     if (!name || linked.length < 2) return;
@@ -66,11 +66,20 @@ function setupPokemonLinks(p, container) {
     });
     select.value = p.id;
     name.replaceWith(select);
-    select.addEventListener('change', () => {
+    select.addEventListener('change', async () => {
         const target = linkedPokemon(p).find(entry => entry.id === select.value);
         if (target) {
             select.disabled = true;
-            showDetails(target);
+            try {
+                await options.battle?.onLinkedPokemonChange?.(p, target);
+                await showDetails(target, options);
+            } catch (error) {
+                select.value = p.id;
+                console.error('Error cambiando de forma enlazada en la batalla', error);
+                toast(`No se pudo transformar el Pokémon: ${error.message}`, 'error');
+            } finally {
+                select.disabled = false;
+            }
         }
     });
 }

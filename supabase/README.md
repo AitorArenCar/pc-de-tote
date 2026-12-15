@@ -76,3 +76,32 @@ Canarias. El punto desaparece al abrir esa nota.
 Como las notas se guardan en el almacenamiento local del navegador, el punto
 solo aparece en ese navegador mientras la aplicación esté abierta y se consulte
 el listado de notas. No se muestra si la fecha ya pasó.
+
+## Salas compartidas de batalla
+
+El cliente requiere `migrations/20261215_shared_campaign_battles.sql`. Antes
+de desplegar `supabase.js` y `js/campaign-tools.js`, ejecuta el archivo completo
+en el SQL Editor del proyecto Supabase como propietario de la base de datos.
+La migración crea una tabla protegida por RLS y la añade a `supabase_realtime`;
+no se ha aplicado a la base alojada desde este repositorio.
+
+El creador de la sala invita a todos y asigna a cada jugador a Policía o
+Máster. Cada persona añade Pokémon desde su propia caja; la base de datos
+comprueba que el Pokémon pertenece a esa cuenta y que, para Policía, está en el
+equipo activo o enlazado a uno. Los cambios se comparten en directo. El Máster
+puede retirar cualquier entrada y los jugadores pueden retirar las suyas.
+Tanto quien crea como quienes reciben invitaciones deben usar cuentas cuyo
+correo empiece por `aitorarencar`.
+
+Para abrir las fichas y cambiar un Pokémon activo por otro que no esté ya en la
+batalla, ejecuta también `migrations/20261215_campaign_battle_replacement.sql`
+en el mismo proyecto antes de desplegar los nuevos archivos. La función valida
+la propiedad, el equipo asignado y la disponibilidad bajo bloqueo de la sala;
+mantiene la tirada de velocidad al reemplazar. Los cambios de forma enlazada y
+los cambios guardados desde la ficha actualizan el participante en directo.
+
+Para activar el botón de siguiente turno, ejecuta también
+`migrations/20261215_campaign_battle_turns.sql`. El turno se comparte en la
+sala, avanza en el orden de velocidad y vuelve al primero. Solo quien posee el
+Pokémon del turno actual puede avanzar; el Máster puede hacerlo siempre. El
+bloqueo de la fila evita que dos pulsaciones simultáneas avancen dos turnos.

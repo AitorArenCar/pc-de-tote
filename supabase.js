@@ -363,10 +363,165 @@ async function getUser() {
     };
   }
 
+  async function listCampaignBattles() {
+    const user = await getUser();
+    if (!user) throw new Error('Debes iniciar sesión');
+    const { data, error } = await sb
+      .from('campaign_battles')
+      .select('id, host_user_id, member_user_ids, host_email, team_assignments, data, status, created_at, updated_at')
+      .eq('status', 'active')
+      .order('updated_at', { ascending: false });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function createCampaignBattle(memberUserIds, teamAssignments) {
+    const user = await getUser();
+    if (!user) throw new Error('Debes iniciar sesión');
+    const invitees = [...new Set((memberUserIds || []).map(String))]
+      .filter(id => id && id !== user.id);
+    if (!invitees.length) throw new Error('Invita al menos a otro jugador');
+    const { data, error } = await sb
+      .from('campaign_battles')
+      .insert({
+        host_user_id: user.id,
+        member_user_ids: invitees,
+        host_email: user.email || '',
+        team_assignments: teamAssignments,
+        data: { participants: [] },
+        status: 'active'
+      })
+      .select('id, host_user_id, member_user_ids, host_email, team_assignments, data, status, created_at, updated_at')
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function setCampaignBattleTeams(battleId, teamAssignments) {
+    const user = await getUser();
+    if (!user) throw new Error('Debes iniciar sesión');
+    const { data, error } = await sb.rpc('campaign_battle_set_teams', {
+      p_battle_id: battleId,
+      p_team_assignments: teamAssignments
+    });
+    if (error) throw error;
+    return Array.isArray(data) ? data[0] : data;
+  }
+
+  async function addCampaignBattleParticipant(battleId, participant) {
+    const user = await getUser();
+    if (!user) throw new Error('Debes iniciar sesión');
+    const { data, error } = await sb.rpc('campaign_battle_add_participant', {
+      p_battle_id: battleId,
+      p_participant: participant
+    });
+    if (error) throw error;
+    return Array.isArray(data) ? data[0] : data;
+  }
+
+  async function removeCampaignBattleParticipant(battleId, participantId) {
+    const user = await getUser();
+    if (!user) throw new Error('Debes iniciar sesión');
+    const { data, error } = await sb.rpc('campaign_battle_remove_participant', {
+      p_battle_id: battleId,
+      p_participant_id: participantId
+    });
+    if (error) throw error;
+    return Array.isArray(data) ? data[0] : data;
+  }
+
+  async function replaceCampaignBattleParticipant(battleId, participantId, pokemonId) {
+    const user = await getUser();
+    if (!user) throw new Error('Debes iniciar sesión');
+    const { data, error } = await sb.rpc('campaign_battle_replace_participant', {
+      p_battle_id: battleId,
+      p_participant_id: participantId,
+      p_pokemon_id: pokemonId
+    });
+    if (error) throw error;
+    return Array.isArray(data) ? data[0] : data;
+  }
+
+  async function nextCampaignBattleTurn(battleId, currentParticipantId, nextParticipantId) {
+    const user = await getUser();
+    if (!user) throw new Error('Debes iniciar sesión');
+    const { data, error } = await sb.rpc('campaign_battle_next_turn', {
+      p_battle_id: battleId,
+      p_expected_turn_id: currentParticipantId,
+      p_next_turn_id: nextParticipantId
+    });
+    if (error) throw error;
+    return Array.isArray(data) ? data[0] : data;
+  }
+
+  async function closeCampaignBattle(battleId) {
+    const user = await getUser();
+    if (!user) throw new Error('Debes iniciar sesión');
+    const { data, error } = await sb
+      .from('campaign_battles')
+      .update({ status: 'closed', updated_at: new Date().toISOString() })
+      .eq('id', battleId)
+      .eq('host_user_id', user.id)
+      .eq('status', 'active')
+      .select('id, host_user_id, member_user_ids, host_email, team_assignments, data, status, created_at, updated_at')
+      .single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function subscribeCampaignBattles(onEvent, onError = error => console.error(error)) {
+    const user = await getUser();
+    if (!user) throw new Error('Debes iniciar sesión');
+    let resolveReady;
+    let rejectReady;
+    let readySettled = false;
+    let removed = false;
+    const ready = new Promise((resolve, reject) => {
+      resolveReady = resolve;
+      rejectReady = reject;
+    });
+    const channel = sb
+      .channel(`public:campaign_battles:${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'campaign_battles' }, payload => {
+        const row = payload.new || payload.old || {};
+        if (row.host_user_id === user.id || row.member_user_ids?.includes(user.id)) onEvent(payload);
+      })
+      .subscribe((status, error) => {
+        if (status === 'SUBSCRIBED' && !readySettled) {
+          readySettled = true;
+          resolveReady();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          const subscriptionError = error || new Error(`Realtime de batallas: ${status}`);
+          if (!readySettled) {
+            readySettled = true;
+            rejectReady(subscriptionError);
+          } else {
+            onError(subscriptionError);
+          }
+        }
+      });
+    return {
+      channel,
+      ready,
+      unsubscribe: async () => {
+        if (removed) return;
+        removed = true;
+        if (!readySettled) {
+          readySettled = true;
+          rejectReady(new Error('La suscripción de batalla se cerró antes de conectarse'));
+        }
+        try { await sb.removeChannel(channel); } catch (e) { console.warn('removeChannel failed', e); }
+      }
+    };
+  }
+
   // expone helpers
   window.Supa = { 
     signUp, signIn, signOut, getUser, uploadBg, saveBox, loadBox, listBoxes, listUserBoxes, renameBox, getBoxById,
     createBoxBackup, listBoxBackups, subscribeBoxChanges,
+    listCampaignBattles, createCampaignBattle, setCampaignBattleTeams,
+    addCampaignBattleParticipant, removeCampaignBattleParticipant, replaceCampaignBattleParticipant,
+    nextCampaignBattleTurn, closeCampaignBattle, subscribeCampaignBattles,
     listUsers, createTrade, getPendingTrades, getUserTrades, acceptBoxTrade, rejectTrade,
     getTradeById, subscribeTrades
   };

@@ -33,7 +33,89 @@ function setPokemonTeraActive(p, active) {
     setDirty(true);
 }
 
-async function showDetails(p) {
+function setupBattleDetailControls(p, battleOptions) {
+    if (!battleOptions) return;
+    const options = battleOptions.getBattleReplacementOptions();
+    const section = document.createElement('section');
+    section.className = 'battle-detail-switch';
+
+    const openButton = document.createElement('button');
+    openButton.type = 'button';
+    openButton.className = 'btn';
+    const icon = document.createElement('span');
+    icon.textContent = '🔄';
+    icon.setAttribute('aria-hidden', 'true');
+    const buttonLabel = document.createElement('span');
+    buttonLabel.textContent = 'Cambiar';
+    openButton.append(icon, buttonLabel);
+    openButton.disabled = options.length === 0;
+    openButton.title = options.length ? 'Cambiar por otro Pokémon disponible' : 'No hay otros Pokémon disponibles';
+    openButton.setAttribute('aria-expanded', 'false');
+    if (!options.length) {
+        const emptyMessage = document.createElement('span');
+        emptyMessage.className = 'muted small';
+        emptyMessage.textContent = 'Todos tus Pokémon disponibles ya están en batalla.';
+        section.append(openButton, emptyMessage);
+        document.getElementById('detailContent').prepend(section);
+        return;
+    }
+
+    const picker = document.createElement('div');
+    picker.className = 'battle-detail-switch-picker';
+    picker.hidden = true;
+
+    const label = document.createElement('label');
+    label.textContent = 'Elegir Pokémon de tu equipo';
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', 'Pokémon disponible para cambiar');
+    options.forEach(entry => {
+        const option = new Option(
+            entry.nickname?.trim()
+                ? `${entry.nickname} · ${cap(entry.name)}`
+                : cap(entry.name),
+            entry.id
+        );
+        select.add(option);
+    });
+    label.append(select);
+
+    const confirmButton = document.createElement('button');
+    confirmButton.type = 'button';
+    confirmButton.className = 'btn btn-primary';
+    confirmButton.textContent = 'Confirmar cambio';
+    const cancelButton = document.createElement('button');
+    cancelButton.type = 'button';
+    cancelButton.className = 'btn';
+    cancelButton.textContent = 'Cancelar';
+    picker.append(label, confirmButton, cancelButton);
+    section.append(openButton, picker);
+    document.getElementById('detailContent').prepend(section);
+
+    openButton.addEventListener('click', () => {
+        picker.hidden = false;
+        openButton.setAttribute('aria-expanded', 'true');
+        select.focus();
+    });
+    cancelButton.addEventListener('click', () => {
+        picker.hidden = true;
+        openButton.setAttribute('aria-expanded', 'false');
+    });
+    confirmButton.addEventListener('click', async () => {
+        const target = options.find(entry => entry.id === select.value);
+        if (!target) return;
+        confirmButton.disabled = true;
+        try {
+            await battleOptions.onBattleReplace(target);
+            await showDetails(target, { battle: battleOptions });
+        } catch (error) {
+            console.error('Error cambiando un Pokémon de la batalla', error);
+            toast(`No se pudo cambiar el Pokémon: ${error.message}`, 'error');
+            confirmButton.disabled = false;
+        }
+    });
+}
+
+async function showDetails(p, options = {}) {
     $detailDialog.querySelectorAll('.ability-tooltip, .helditem-tooltip, .move-damage-tooltip').forEach(tip => tip.remove());
     ensureExpFields(p);
     window.POKE_INDEX?.set(p.id, p);
@@ -198,7 +280,8 @@ async function showDetails(p) {
     <textarea id="notesBox" placeholder="Escribe tus notas..." style="width:95%;min-height:140px;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:inherit;resize:vertical;"></textarea>
   `;
 
-    setupPokemonLinks(p, $detailTitle);
+    setupPokemonLinks(p, $detailTitle, options);
+    setupBattleDetailControls(p, options.battle);
     if (p.teraType && Object.hasOwn(TYPE_META, p.teraType)) {
         const label = document.createElement('label');
         label.className = 'tera-toggle';
