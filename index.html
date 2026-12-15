@@ -369,15 +369,18 @@
                     <button id="closeDetail" class="btn" type="button">Cerrar</button>
                 </div>
             </header>
-            <div class="pokemon-detail-tabs" role="tablist" aria-label="Ficha de Pokémon">
-                <button id="pokemonSummaryTab" class="btn" type="button" role="tab" data-detail-tab="summary"
-                    aria-selected="true" aria-controls="pokemonSummaryPanel">Resumen</button>
-                <button id="pokemonAttacksTab" class="btn" type="button" role="tab" data-detail-tab="attacks"
-                    aria-selected="false" aria-controls="pokemonAttacksPanel" tabindex="-1">Ataques</button>
-                <button id="pokemonNotesTab" class="btn" type="button" role="tab" data-detail-tab="notes"
-                    aria-selected="false" aria-controls="pokemonNotesPanel" tabindex="-1">Notas</button>
+            <div class="content" id="detailContent">
+                <div id="pokemonDetailOverview"></div>
+                <div class="pokemon-detail-tabs" role="tablist" aria-label="Ficha de Pokémon">
+                    <button id="pokemonSummaryTab" class="btn" type="button" role="tab" data-detail-tab="summary"
+                        aria-selected="true" aria-controls="pokemonSummaryPanel">Resumen</button>
+                    <button id="pokemonAttacksTab" class="btn" type="button" role="tab" data-detail-tab="attacks"
+                        aria-selected="false" aria-controls="pokemonAttacksPanel" tabindex="-1">Ataques</button>
+                    <button id="pokemonNotesTab" class="btn" type="button" role="tab" data-detail-tab="notes"
+                        aria-selected="false" aria-controls="pokemonNotesPanel" tabindex="-1">Notas</button>
+                </div>
+                <div id="pokemonDetailPanels"></div>
             </div>
-            <div class="content" id="detailContent"></div>
         </div>
     </dialog>
 

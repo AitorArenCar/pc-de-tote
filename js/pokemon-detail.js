@@ -38,7 +38,7 @@ function setupBattleDetailControls(p, battleOptions) {
     const options = battleOptions.getBattleReplacementOptions();
     const section = document.createElement('section');
     section.className = 'battle-detail-switch';
-    document.getElementById('pokemonSummaryPanel').querySelector('.pokemon-summary-controls').prepend(section);
+    document.querySelector('#pokemonDetailOverview .pokemon-summary-controls').prepend(section);
 
     const openButton = document.createElement('button');
     openButton.type = 'button';
@@ -174,8 +174,9 @@ async function showDetails(p, options = {}) {
     }).join('');
 
     const $detailContent = document.getElementById('detailContent');
-    $detailContent.innerHTML = `
-    <section id="pokemonSummaryPanel" role="tabpanel" aria-labelledby="pokemonSummaryTab">
+    const overview = document.getElementById('pokemonDetailOverview');
+    const panels = document.getElementById('pokemonDetailPanels');
+    overview.innerHTML = `
       <div class="pokemon-summary">
         <img class="pokemon-summary-sprite" width="120" height="120" alt="${escapeHtml(cap(p.name))}" src="${escapeHtml(spriteUrlOf(p))}" />
         <div class="pokemon-summary-name">
@@ -191,21 +192,22 @@ async function showDetails(p, options = {}) {
       <div class="pokemon-summary-controls">
         ${hpSection}
         <div class="pokemon-summary-status small">Estado <strong id="pokemonHpStatus"></strong></div>
-        ${renderExpBlock(p)}
         <div class="pokemon-summary-item small">Objeto equipado
           ${p.heldItem?.id
             ? `<button class="helditem-link linklike" type="button" aria-controls="pokemonHeldItemInfo" aria-expanded="false">${heldItemName}</button>`
             : `<strong>${heldItemName}</strong>`}
           <div id="pokemonHeldItemInfo" class="pokemon-info-description" hidden></div>
         </div>
-      </div>
-      <div class="pokemon-summary-sections">
-        <details class="pokemon-section" ${options.battle ? 'open' : ''}>
-          <summary>Estadísticas</summary>
+        ${renderExpBlock(p)}
+      </div>`;
+    panels.innerHTML = `
+    <section id="pokemonSummaryPanel" class="pokemon-summary-sections" role="tabpanel" aria-labelledby="pokemonSummaryTab">
+        <section class="pokemon-section pokemon-summary-block pokemon-stats-block">
+          <h3>Estadísticas</h3>
           <div class="pokemon-section-body detail-stats">${rows}</div>
-        </details>
-        <details class="pokemon-section">
-          <summary>Naturaleza y habilidad</summary>
+        </section>
+        <section class="pokemon-section pokemon-summary-block">
+          <h3>Naturaleza y habilidad</h3>
           <div class="pokemon-section-body small">
             <div>Naturaleza <strong>${escapeHtml(natName)}</strong></div>
             <div>Habilidad
@@ -215,26 +217,25 @@ async function showDetails(p, options = {}) {
               <div id="pokemonAbilityInfo" class="pokemon-info-description" hidden></div>
             </div>
           </div>
-        </details>
-        <details class="pokemon-section">
-          <summary>Altura y peso</summary>
+        </section>
+        <section class="pokemon-section pokemon-summary-block">
+          <h3>Altura y peso</h3>
           <div class="pokemon-section-body small">
             <div>Altura <strong id="pokemonDetailHeight"></strong></div>
             <div>Peso <strong id="pokemonDetailWeight"></strong></div>
           </div>
-        </details>
-        <details class="pokemon-section">
-          <summary>Número personal</summary>
-          <div class="pokemon-section-body small">Nº personal <strong>${escapeHtml(p.num || '—')}</strong></div>
-        </details>
-        <details class="pokemon-section">
-          <summary>Poké Ball y género</summary>
+        </section>
+        <section class="pokemon-section pokemon-summary-block">
+          <h3>Número personal</h3>
+          <div class="pokemon-section-body small"><strong>${escapeHtml(p.num || '—')}</strong></div>
+        </section>
+        <section class="pokemon-section pokemon-summary-block">
+          <h3>Poké Ball y género</h3>
           <div class="pokemon-section-body small">
             <div class="pokemon-detail-ball">Poké Ball ${ballHtml}<strong>${escapeHtml(p.ball?.nameEs || p.ball?.id || '—')}</strong></div>
             <div>Género <strong>${gender}</strong></div>
           </div>
-        </details>
-      </div>
+        </section>
     </section>
     <section id="pokemonAttacksPanel" role="tabpanel" aria-labelledby="pokemonAttacksTab" hidden>
       <div class="moves-grid" aria-live="polite"></div>
@@ -263,7 +264,7 @@ async function showDetails(p, options = {}) {
 
     setupPokemonLinks(p, $detailContent, options);
     setupBattleDetailControls(p, options.battle);
-    setupPokemonDetailTabs($detailContent, p);
+    setupPokemonDetailTabs($detailContent, panels, p);
     if (p.teraType && Object.hasOwn(TYPE_META, p.teraType)) {
         const label = document.createElement('label');
         label.className = 'tera-toggle';
@@ -459,9 +460,10 @@ function setupPokemonDescription(root, selector, loadHtml) {
     };
 }
 
-function setupPokemonDetailTabs(content, p) {
-    const tabList = $detailDialog.querySelector('.pokemon-detail-tabs');
+function setupPokemonDetailTabs(content, panels, p) {
+    const tabList = content.querySelector('.pokemon-detail-tabs');
     const tabs = Array.from(tabList.querySelectorAll('[role=tab]'));
+    const initialTab = ($detailDialog.open && tabs.find(tab => tab.getAttribute('aria-selected') === 'true')) || tabs[0];
     const scrollPositions = new Map();
     const movesGrid = content.querySelector('.moves-grid');
     let activeTab = null;
@@ -469,7 +471,18 @@ function setupPokemonDetailTabs(content, p) {
 
     function select(tab) {
         if (activeTab === tab) return;
-        if (activeTab) scrollPositions.set(activeTab, content.scrollTop);
+        const currentScroll = content.scrollTop;
+        const tabsStart = currentScroll + panels.getBoundingClientRect().top
+            - content.getBoundingClientRect().top - tabList.offsetHeight;
+        let nextScroll = 0;
+        if (activeTab) {
+            scrollPositions.set(activeTab, Math.max(0, currentScroll - tabsStart));
+            const tabsArePinned = currentScroll >= tabsStart;
+            if (tabsArePinned) panels.style.minHeight = Math.max(0, content.clientHeight - tabList.offsetHeight) + 'px';
+            nextScroll = tabsArePinned ? tabsStart + (scrollPositions.get(tab) || 0) : currentScroll;
+        } else {
+            panels.style.removeProperty('min-height');
+        }
         activeTab = tab;
         for (const candidate of tabs) {
             candidate.setAttribute('aria-selected', String(candidate === tab));
@@ -477,7 +490,7 @@ function setupPokemonDetailTabs(content, p) {
             const panel = document.getElementById(candidate.getAttribute('aria-controls'));
             panel.hidden = candidate !== tab;
         }
-        content.scrollTop = scrollPositions.get(tab) || 0;
+        content.scrollTop = nextScroll;
         if (tab.dataset.detailTab === 'attacks' && !movesLoaded) {
             movesLoaded = true;
             loadPokemonDetailMoves(p, movesGrid);
@@ -500,9 +513,9 @@ function setupPokemonDetailTabs(content, p) {
         if (nextIndex === undefined) return;
         event.preventDefault();
         select(tabs[nextIndex]);
-        tabs[nextIndex].focus();
+        tabs[nextIndex].focus({ preventScroll: true });
     };
-    select(tabs[0]);
+    select(initialTab);
 }
 
 function startEdit(p) {
@@ -616,11 +629,11 @@ async function loadPokemonDetailMoves(p, grid) {
         const pp = move?.pp > 5 ? 'inf' : move?.pp ?? '—';
         const damage = move ? calcDamageTier(move.power) : '—';
         return `
-        <details class="move-card">
-          <summary style="background:${background};color:${color}">
+        <article class="move-card">
+          <header style="background:${background};color:${color}">
             <span>${escapeHtml(move?.nameEs || moves[index]?.nameEs || '—')}</span>
             <span class="move-type-tag" style="background:rgba(0,0,0,.08);color:${color};border-color:rgba(0,0,0,.15)">${escapeHtml(move?.typeEs || '—')}</span>
-          </summary>
+          </header>
           <div class="move-body">
             <div class="move-desc">${escapeHtml(move?.descEs || 'Sin datos.')}${move?.effectInfo ? ` - <b>${escapeHtml(move.effectInfo)}</b>` : ''}</div>
             <div class="move-meta">
@@ -632,7 +645,7 @@ async function loadPokemonDetailMoves(p, grid) {
             ${move ? `<button class="btn move-damage-btn" type="button" aria-expanded="false" aria-controls="pokemonDamage${index}">Calcular daño</button>
             <div id="pokemonDamage${index}" class="pokemon-info-description move-damage-view" hidden></div>` : ''}
           </div>
-        </details>`;
+        </article>`;
     }).join('');
 
     grid.querySelectorAll('.move-card').forEach((card, index) => {
