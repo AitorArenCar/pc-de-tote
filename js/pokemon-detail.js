@@ -161,16 +161,33 @@ async function showDetails(p, options = {}) {
     const teamHtml = teamIconSVG(!!p.inTeam);
     const gender = { male: 'Macho', female: 'Hembra' }[p.gender] || 'Desconocido';
     const heldItemName = escapeHtml(p.heldItem?.nameEs || '—');
+    const battle = options.battle;
+    const hasStages = typeof battle?.getStatStages === 'function';
+    const canAdjustStages = typeof battle?.onStatStageChange === 'function';
+    const readStages = () => hasStages ? battle.getStatStages(p.id) || {} : undefined;
 
     const rows = statOrder().map(id => {
         const v = p.stats?.[id] ?? 0;
+        const label = statLabel(id);
         const plus = (id === 'atk' && natUp === 'attack') || (id === 'def' && natUp === 'defense') ||
             (id === 'spa' && natUp === 'special-attack') || (id === 'spd' && natUp === 'special-defense') ||
             (id === 'spe' && natUp === 'speed');
         const minus = (id === 'atk' && natDown === 'attack') || (id === 'def' && natDown === 'defense') ||
             (id === 'spa' && natDown === 'special-attack') || (id === 'spd' && natDown === 'special-defense') ||
             (id === 'spe' && natDown === 'speed');
-        return `<span class="stat-badge">${statLabel(id)}: <strong>${v}</strong> ${plus ? '<span class="plus">+</span>' : ''}${minus ? '<span class="minus">–</span>' : ''}</span>`;
+        const nature = `${plus ? '<span class="plus">+</span>' : ''}${minus ? '<span class="minus">–</span>' : ''}`;
+        if (!hasStages || !BATTLE_STAGE_STATS.includes(id)) {
+            return `<span class="stat-badge">${label}: <strong>${escapeHtml(v)}</strong> ${nature}</span>`;
+        }
+
+        return `<span class="stat-badge" data-battle-stat="${id}">
+          <span>${label}: <strong data-stat-value>${escapeHtml(v)}</strong> ${nature}</span>
+          <span class="battle-stat-adjust">
+            ${canAdjustStages ? `<button class="btn" type="button" data-stat-delta="-1" aria-label="Bajar etapa de ${label}">−</button>` : ''}
+            <span class="muted battle-stat-stage" aria-live="polite">Etapa 0</span>
+            ${canAdjustStages ? `<button class="btn" type="button" data-stat-delta="1" aria-label="Subir etapa de ${label}">＋</button>` : ''}
+          </span>
+        </span>`;
     }).join('');
 
     const $detailContent = document.getElementById('detailContent');
@@ -204,7 +221,8 @@ async function showDetails(p, options = {}) {
     <section id="pokemonSummaryPanel" class="pokemon-summary-sections" role="tabpanel" aria-labelledby="pokemonSummaryTab">
         <section class="pokemon-section pokemon-summary-block pokemon-stats-block">
           <h3>Estadísticas</h3>
-          <div class="pokemon-section-body detail-stats">${rows}</div>
+          <div class="pokemon-section-body detail-stats${hasStages ? ' detail-battle-stats' : ''}">${rows}</div>
+          ${canAdjustStages && hasStages ? '<p class="small battle-stat-error" role="status" hidden></p>' : ''}
         </section>
         <section class="pokemon-section pokemon-summary-block">
           <h3>Naturaleza y habilidad</h3>
@@ -263,8 +281,11 @@ async function showDetails(p, options = {}) {
     }
 
     setupPokemonLinks(p, $detailContent, options);
-    setupBattleDetailControls(p, options.battle);
-    setupPokemonDetailTabs($detailContent, panels, p);
+    setupBattleDetailControls(p, battle);
+    const refreshDamage = setupPokemonDetailTabs($detailContent, panels, p, readStages);
+    if (hasStages) {
+        setupBattleDetailStats(p, panels.querySelector('.pokemon-stats-block'), battle, readStages, refreshDamage);
+    }
     if (p.teraType && Object.hasOwn(TYPE_META, p.teraType)) {
         const label = document.createElement('label');
         label.className = 'tera-toggle';
@@ -460,7 +481,53 @@ function setupPokemonDescription(root, selector, loadHtml) {
     };
 }
 
-function setupPokemonDetailTabs(content, panels, p) {
+function setupBattleDetailStats(p, section, battle, readStages, refreshDamage) {
+    const status = section.querySelector('.battle-stat-error');
+    const rows = Array.from(section.querySelectorAll('[data-battle-stat]'), node => ({
+        stat: node.dataset.battleStat,
+        value: node.querySelector('[data-stat-value]'),
+        stage: node.querySelector('.battle-stat-stage'),
+        controls: node.querySelectorAll('[data-stat-delta]')
+    }));
+    let saving = false;
+
+    function refresh() {
+        const stages = readStages();
+        const pokemon = battleEffectivePokemon(p, stages);
+        for (const row of rows) {
+            const stage = battleStatStage(stages[row.stat]);
+            const label = `Etapa ${stage > 0 ? '+' : ''}${stage}`;
+            row.value.textContent = pokemon.stats?.[row.stat] ?? 0;
+            if (row.stage.textContent !== label) row.stage.textContent = label;
+            for (const button of row.controls) {
+                button.disabled = saving || Math.abs(stage + Number(button.dataset.statDelta)) > BATTLE_STAT_STAGE_LIMIT;
+            }
+        }
+        refreshDamage();
+    }
+
+    section.addEventListener('battle-stat-stages-change', refresh);
+    section.addEventListener('click', async event => {
+        const button = event.target.closest('button[data-stat-delta]');
+        if (!button || button.disabled || saving) return;
+        const stat = button.closest('[data-battle-stat]').dataset.battleStat;
+        status.hidden = true;
+        saving = true;
+        refresh();
+        try {
+            await battle.onStatStageChange(stat, Number(button.dataset.statDelta), p.id);
+        } catch (error) {
+            status.textContent = error?.message || 'No se pudo actualizar la etapa.';
+            status.hidden = false;
+        } finally {
+            saving = false;
+            if (section.isConnected) refresh();
+        }
+    });
+    refresh();
+}
+
+function setupPokemonDetailTabs(content, panels, p, readStages) {
     const tabList = content.querySelector('.pokemon-detail-tabs');
     const tabs = Array.from(tabList.querySelectorAll('[role=tab]'));
     const initialTab = ($detailDialog.open && tabs.find(tab => tab.getAttribute('aria-selected') === 'true')) || tabs[0];
@@ -468,6 +535,7 @@ function setupPokemonDetailTabs(content, panels, p) {
     const movesGrid = content.querySelector('.moves-grid');
     let activeTab = null;
     let movesLoaded = false;
+    let refreshDamage;
 
     function select(tab) {
         if (activeTab === tab) return;
@@ -493,7 +561,7 @@ function setupPokemonDetailTabs(content, panels, p) {
         content.scrollTop = nextScroll;
         if (tab.dataset.detailTab === 'attacks' && !movesLoaded) {
             movesLoaded = true;
-            loadPokemonDetailMoves(p, movesGrid);
+            loadPokemonDetailMoves(p, movesGrid, readStages).then(refresh => { refreshDamage = refresh; });
         }
     }
 
@@ -516,6 +584,7 @@ function setupPokemonDetailTabs(content, panels, p) {
         tabs[nextIndex].focus({ preventScroll: true });
     };
     select(initialTab);
+    return () => refreshDamage?.();
 }
 
 function startEdit(p) {
@@ -613,7 +682,7 @@ function startEdit(p) {
     $dialog.querySelector('.content').scrollTop = 0;
 }
 
-async function loadPokemonDetailMoves(p, grid) {
+async function loadPokemonDetailMoves(p, grid, readStages) {
     const moves = p.moves || [];
     if (!moves.length) {
         grid.innerHTML = '<p class="muted">Este Pokémon no tiene ataques asignados.</p>';
@@ -648,26 +717,40 @@ async function loadPokemonDetailMoves(p, grid) {
         </article>`;
     }).join('');
 
+    function readDamageInputs() {
+        const stages = readStages();
+        return { pokemon: stages ? battleEffectivePokemon(p, stages) : p, stages };
+    }
+
+    const refreshDamageViews = [];
     grid.querySelectorAll('.move-card').forEach((card, index) => {
         const button = card.querySelector('.move-damage-btn');
         if (!button) return;
         const panel = card.querySelector('.move-damage-view');
-        button.onclick = () => {
-            panel.hidden = !panel.hidden;
-            button.setAttribute('aria-expanded', String(!panel.hidden));
+        const refresh = ({ pokemon, stages }) => {
             if (!panel.hidden) {
-                try { panel.innerHTML = renderMoveDamage(p, packs[index]); }
+                try { panel.innerHTML = renderMoveDamage(pokemon, packs[index], stages); }
                 catch (error) {
                     console.warn('Error calculando daño:', error);
                     panel.textContent = 'No se pudo calcular el daño.';
                 }
             }
         };
+        refreshDamageViews.push(refresh);
+        button.onclick = () => {
+            panel.hidden = !panel.hidden;
+            button.setAttribute('aria-expanded', String(!panel.hidden));
+            if (!panel.hidden) refresh(readDamageInputs());
+        };
     });
+    return () => {
+        const inputs = readDamageInputs();
+        for (const refresh of refreshDamageViews) refresh(inputs);
+    };
 }
 
-function renderMoveDamage(p, move) {
-    const info = calculateMoveDamage(p, move);
+function renderMoveDamage(p, move, stages) {
+    const info = calculateMoveDamage(p, move, stages);
     const stab = calculateStab(p, move);
     const columns = { daño: 'Daño', nivel: 'Nivel', stacks: 'Estacks', rango: 'Rango', min: 'Mín',
         max: 'Máx', promedio: 'Promedio', condicion: 'Condición', estimado: 'Estimado', 'stat+stab': 'Daño total' };

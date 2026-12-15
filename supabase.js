@@ -454,6 +454,24 @@ async function getUser() {
     return Array.isArray(data) ? data[0] : data;
   }
 
+  async function setCampaignBattleStatStage(battleId, participantId, pokemonId, stat, expectedStage, stage) {
+    const user = await getUser();
+    if (!user) throw new Error('Debes iniciar sesión');
+    const { data, error } = await sb.rpc('campaign_battle_set_stat_stage', {
+      p_battle_id: battleId,
+      p_participant_id: participantId,
+      p_pokemon_id: pokemonId,
+      p_stat: stat,
+      p_expected_stage: expectedStage,
+      p_stage: stage
+    });
+    if (error?.code === 'PGRST202' || error?.code === '42883') {
+      throw new Error('Este servidor todavía no tiene activados los cambios de estadísticas en batalla.');
+    }
+    if (error) throw error;
+    return Array.isArray(data) ? data[0] : data;
+  }
+
   async function closeCampaignBattle(battleId) {
     const user = await getUser();
     if (!user) throw new Error('Debes iniciar sesión');
@@ -521,7 +539,7 @@ async function getUser() {
     createBoxBackup, listBoxBackups, subscribeBoxChanges,
     listCampaignBattles, createCampaignBattle, setCampaignBattleTeams,
     addCampaignBattleParticipant, removeCampaignBattleParticipant, replaceCampaignBattleParticipant,
-    nextCampaignBattleTurn, closeCampaignBattle, subscribeCampaignBattles,
+    nextCampaignBattleTurn, setCampaignBattleStatStage, closeCampaignBattle, subscribeCampaignBattles,
     listUsers, createTrade, getPendingTrades, getUserTrades, acceptBoxTrade, rejectTrade,
     getTradeById, subscribeTrades
   };

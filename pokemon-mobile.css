@@ -241,6 +241,42 @@
     gap: 6px;
 }
 
+.pokemon-section-body.detail-battle-stats {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+.detail-battle-stats .stat-badge {
+    justify-content: space-between;
+    min-height: 44px;
+    padding-block: 4px;
+}
+
+.battle-stat-adjust {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+}
+
+.battle-stat-adjust .btn {
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+}
+
+.battle-stat-stage {
+    min-width: 48px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.pokemon-stats-block .battle-stat-error {
+    margin: 0 10px 10px;
+    color: var(--bad);
+}
+
 .pokemon-section-body .stat-badge {
     width: auto;
     min-width: 0;

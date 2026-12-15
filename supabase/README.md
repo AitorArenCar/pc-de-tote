@@ -105,3 +105,11 @@ Para activar el botón de siguiente turno, ejecuta también
 sala, avanza en el orden de velocidad y vuelve al primero. Solo quien posee el
 Pokémon del turno actual puede avanzar; el Máster puede hacerlo siempre. El
 bloqueo de la fila evita que dos pulsaciones simultáneas avancen dos turnos.
+
+## Niveles temporales de estadísticas
+
+La rama que incorpora estos niveles usa
+`migrations/20261216_campaign_battle_stat_stages.sql` después de las funciones
+de salas compartidas. Verifica la función en un Supabase de pruebas antes de
+habilitarla en un entorno compartido. Guarda los niveles en el JSON de cada
+sala. Las estadísticas base y los datos de las cajas permanecen separados.

@@ -534,8 +534,34 @@ function battleAssignedSide(room, userId) {
     return room?.host_user_id === userId ? 'master' : 'policia';
 }
 
-function battleOrderParticipants(participants) {
-    return [...participants].sort((a, b) =>
+function battleOwnedParticipant(roomId, participantId, pokemonId) {
+    if (activeBattleRoom?.id !== roomId) return null;
+    return campaignState?.battle?.participants.find(participant =>
+        participant.id === participantId && participant.pokemonId === pokemonId &&
+        participant.ownerUserId === campaignUserKey);
+}
+
+async function changeBattlePokemonStatStage(roomId, participantId, pokemonId, stat, delta) {
+    if (!BATTLE_STAGE_STATS.includes(stat) || ![-1, 1].includes(delta)) return;
+    if (!battleOwnedParticipant(roomId, participantId, pokemonId)) {
+        throw new Error('Este Pokémon ya no está en la sala.');
+    }
+
+    const currentStage = battlePokemonStatStages(activeBattleRoom, participantId, pokemonId)[stat];
+    const stage = battleStatStage(currentStage + delta);
+    if (stage === currentStage) return;
+
+    const updatedRoom = await window.Supa.setCampaignBattleStatStage(
+        roomId, participantId, pokemonId, stat, currentStage, stage
+    );
+    applyBattleRoomUpdate(updatedRoom);
+}
+
+function battleOrderParticipants(participants, room) {
+    const entries = room?.data?.statStages
+        ? participants.map(participant => battleParticipantWithEffectiveSpeed(participant, room))
+        : [...participants];
+    return entries.sort((a, b) =>
         Number(b.total || 0) - Number(a.total || 0) ||
         String(a.nickname || a.realName || a.name).localeCompare(String(b.nickname || b.realName || b.name), 'es')
     );
@@ -709,7 +735,7 @@ function renderBattleRoom() {
    renderBattlePokemonSelect();
    const list = document.getElementById('battleOrder');
    if (!list) return;
-   const ordered = battleOrderParticipants(participants);
+   const ordered = battleOrderParticipants(participants, activeBattleRoom);
    const currentTurnId = battleCurrentTurnParticipantId(activeBattleRoom, ordered);
    const currentTurnParticipant = ordered.find(participant => participant.id === currentTurnId);
    const nextTurnButton = document.getElementById('nextBattleTurn');
@@ -748,6 +774,15 @@ function renderBattleRoom() {
        const pokemon = participant.ownerUserId === campaignUserKey
            ? db.find(entry => entry.id === participant.pokemonId)
            : null;
+       const speedStage = participant.speedStage;
+       const speedModifier = speedStage ? `Etapa ${speedStage > 0 ? '+' : ''}${speedStage}` : '';
+       const speedHtml = `
+           <span class="battle-card-speed" aria-label="Velocidad total ${Number(participant.total || 0)}; estadística ${Number(participant.speed || 0)} más dado ${Number(participant.roll || 0)}">
+               <strong>${Number(participant.total || 0)}</strong>
+               <small>${Number(participant.speed || 0)} + ${Number(participant.roll || 0)}</small>
+               ${speedModifier ? `<small>${speedModifier}</small>` : ''}
+               ${speedBubbles}
+           </span>`;
        const detailsButton = pokemon
            ? `<button type="button" class="battle-card-open" data-id="${escapeCampaignHtml(participant.id)}" aria-label="Ver ficha de ${escapeCampaignHtml(displayName)}">
                ${image}
@@ -757,11 +792,7 @@ function renderBattleRoom() {
                    <strong>${escapeCampaignHtml(label.primary)}</strong>
                    ${label.secondary ? `<small>${escapeCampaignHtml(label.secondary)}</small>` : ''}
                </span>
-               <span class="battle-card-speed" aria-label="Velocidad total ${Number(participant.total || 0)}; estadística ${Number(participant.speed || 0)} más dado ${Number(participant.roll || 0)}">
-                   <strong>${Number(participant.total || 0)}</strong>
-                   <small>${Number(participant.speed || 0)} + ${Number(participant.roll || 0)}</small>
-                   ${speedBubbles}
-               </span>
+               ${speedHtml}
            </button>`
            : `<div class="battle-card-info">
                ${image}
@@ -771,11 +802,7 @@ function renderBattleRoom() {
                    <strong>${escapeCampaignHtml(label.primary)}</strong>
                    ${label.secondary ? `<small>${escapeCampaignHtml(label.secondary)}</small>` : ''}
                </span>
-               <span class="battle-card-speed" aria-label="Velocidad total ${Number(participant.total || 0)}; estadística ${Number(participant.speed || 0)} más dado ${Number(participant.roll || 0)}">
-                   <strong>${Number(participant.total || 0)}</strong>
-                   <small>${Number(participant.speed || 0)} + ${Number(participant.roll || 0)}</small>
-                   ${speedBubbles}
-               </span>
+               ${speedHtml}
            </div>`;
        return `
            <article class="battle-card ${side}${isFirst ? ' is-first' : ''}${isCurrentTurn ? ' is-current-turn' : ''}" data-id="${escapeCampaignHtml(participant.id)}">
@@ -797,6 +824,12 @@ function renderBattleRoom() {
            };
            const roomId = activeBattleRoom.id;
            const detailOptions = {
+               getStatStages: pokemonId => battleOwnedParticipant(roomId, participant.id, pokemonId)
+                   ? battlePokemonStatStages(activeBattleRoom, participant.id, pokemonId)
+                   : {},
+               onStatStageChange: (stat, delta, pokemonId) => changeBattlePokemonStatStage(
+                   roomId, participant.id, pokemonId, stat, delta
+               ),
                getBattleReplacementOptions: () => {
                    const participants = campaignState?.battle?.participants || [];
                    const current = participants.find(entry => entry.id === participant.id);
@@ -920,7 +953,7 @@ function openBattleRoom(room) {
 }
 
 function applyBattleRoomUpdate(room) {
-    if (activeBattleRoom?.id !== room.id || !battleElement('battleDialog')?.open) return;
+    if (!room || activeBattleRoom?.id !== room.id || !battleElement('battleDialog')?.open) return;
     if (room.updated_at && activeBattleRoom.updated_at && room.updated_at < activeBattleRoom.updated_at) return;
     activeBattleRoom = room;
     campaignState.battle = {
@@ -930,6 +963,8 @@ function applyBattleRoomUpdate(room) {
             : []
     };
     renderBattleRoom();
+    document.querySelector('#detailDialog[open] .pokemon-stats-block')
+        ?.dispatchEvent(new Event('battle-stat-stages-change'));
 }
 
 async function handleCampaignBattleEvent(payload) {
@@ -1209,7 +1244,7 @@ function setupBattleForm() {
         if (battleTasks.has('turn')) return;
         const button = event.currentTarget;
         const room = activeBattleRoom;
-        const ordered = battleOrderParticipants(campaignState?.battle?.participants || []);
+        const ordered = battleOrderParticipants(campaignState?.battle?.participants || [], room);
         const currentId = battleCurrentTurnParticipantId(room, ordered);
         const nextId = battleNextTurnParticipantId(ordered, currentId);
         const current = ordered.find(participant => participant.id === currentId);

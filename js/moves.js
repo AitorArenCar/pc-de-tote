@@ -88,7 +88,7 @@ function calculateStab(pokemon, move) {
     return { bonus, applied: !!(original || tera), text };
 }
 
-function calculateMoveDamage(pokemon, move) {
+function calculateMoveDamage(pokemon, move, statStages) {
     if (!pokemon || !move) return { damage: null, isVariablePower: false, description: 'Sin datos' };
 
     const moveId = move.id || '';
@@ -178,7 +178,7 @@ const variablePowerMoves = {
 };
 
     if (variablePowerMoves[moveId]) {
-        return getVariablePowerDamage(pokemon, move, variablePowerMoves[moveId]);
+        return getVariablePowerDamage(pokemon, move, variablePowerMoves[moveId], statStages);
     }
 
     // Para movimientos normales
@@ -219,7 +219,7 @@ const variablePowerMoves = {
 /**
  * Calcula daño para movimientos especiales con potencia variable
  */
-function getVariablePowerDamage(pokemon, move, type) {
+function getVariablePowerDamage(pokemon, move, type, statStages) {
     const moveName = move.nameEs || '';
     const stats = pokemon.stats || {};
     const pokemonTypes = pokemon.types || [];
@@ -518,6 +518,16 @@ switch (type) {
   case 'user-boosts': {
     // Stored Power / Power Trip: potencia sube por boosts del usuario
     const attackStat = Number(move.class === 'physical' ? stats.atk || 0 : stats.spa || 0);
+    if (statStages) {
+      const stages = BATTLE_STAGE_STATS.reduce((total, stat) => total + Math.max(0, battleStatStage(statStages[stat])), 0);
+      const power = 20 + stages * 20;
+      const damage = calcDamageTier(power) + attackStat + stabBonus;
+      return {
+        damage,
+        isVariablePower: false,
+        description: `${stages} niveles positivos · Potencia ${power}`
+      };
+    }
     const examples = [0, 2, 4, 6, 8, 10, 12]; // total de etapas
     return {
       damage: null,
