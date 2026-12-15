@@ -185,3 +185,74 @@
         padding-right: env(safe-area-inset-right);
     }
 }
+
+.app-header .box-switch-wrap { position: relative; }
+
+.app-header .box-switch-menu {
+    left: 0;
+    right: auto;
+    box-sizing: border-box;
+    width: min(320px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    min-width: 0;
+}
+
+.app-header .box-menu-list { max-height: min(260px, 40dvh); }
+
+.app-header .box-switch-menu .menu-item { min-height: 44px; }
+
+#authDialog {
+    width: min(440px, calc(100% - 24px));
+    color: #e6eefb;
+}
+
+#teamDialog {
+    width: min(920px, calc(100% - 24px));
+    color: #e6eefb;
+}
+
+:is(#teamDialog, #authDialog, #cardActionsDialog) .modal {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+    box-sizing: border-box;
+}
+
+:is(#teamDialog, #authDialog, #cardActionsDialog) .content {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+:is(#teamDialog, #authDialog) header {
+    justify-content: space-between;
+    flex-wrap: nowrap;
+}
+
+:is(#teamDialog, #authDialog) h2 { margin: 0; font-size: 18px; }
+
+:is(#teamDialog, #authDialog) .btn { min-height: 44px; }
+
+#authDialog .row { flex-wrap: wrap; }
+
+#authDialog input {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    min-height: 44px;
+    font: inherit;
+}
+
+#teamDialog .team-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+}
+
+#teamDialog .team-name { overflow-wrap: anywhere; }
+#teamDialog .team-item img { object-fit: contain; }
+.team-empty { grid-column: 1 / -1; margin: 8px 0; }
+
+.toast { top: max(12px, env(safe-area-inset-top)); box-sizing: border-box; }
+
+@media (prefers-reduced-motion: reduce) {
+    .mobile-nav *, .side-menu *, .trade-step { animation: none; transition: none; }
+}
