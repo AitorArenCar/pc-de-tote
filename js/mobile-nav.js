@@ -5,7 +5,7 @@ function setupMobileNavigation() {
 
     for (const placeholder of nav.querySelectorAll('[data-nav-icon]')) {
         const button = document.getElementById(placeholder.dataset.navIcon);
-        if (button?.firstElementChild) placeholder.append(button.firstElementChild.cloneNode(true));
+        if (button?.firstElementChild) placeholder.replaceChildren(button.firstElementChild.cloneNode(true));
     }
 
     nav.addEventListener('click', event => {
@@ -18,7 +18,7 @@ function setupMobileNavigation() {
     });
 
     const selectors = {
-        team: '#teamDialog[open]',
+        team: '#teamDialog[open], #detailDialog[open][data-origin="team"], body:has(#detailDialog[data-origin="team"]) #addDialog[open]',
         bag: '#bagDialog[open]',
         social: '#socialDialog[open], #tradeInitDialog[open], #tradePendingDialog[open], #battleDialog[open]',
         more: '#sideMenu[open], #masterNotesDialog[open], #authDialog[open]'

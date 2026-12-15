@@ -70,18 +70,17 @@ function updateTeamBtnLabel() {
 
     const count = teamCount();
     const label = `Ver equipo (${count})`;
+    const icon = teamIconSVG(count > 0);
     $teamBtn.title = label;
     $teamBtn.setAttribute('aria-label', label);
+    $teamBtn.dataset.count = String(count);
+    $teamBtn.innerHTML = icon;
 
-    if ($teamBtn.classList.contains('header-icon-btn')) {
-        $teamBtn.dataset.count = String(count);
-        if (typeof teamIconSVG === 'function') {
-            $teamBtn.innerHTML = teamIconSVG(count > 0);
-        }
-        return;
+    const mobileTeam = document.querySelector('#mobileNav [data-section="team"]');
+    if (mobileTeam) {
+        mobileTeam.setAttribute('aria-label', label);
+        mobileTeam.querySelector('.mobile-nav-icon').innerHTML = icon;
     }
-
-    $teamBtn.textContent = `Equipo (${count})`;
 }
 
 function toggleTeam(p) {
@@ -100,35 +99,46 @@ function toggleTeam(p) {
     render();
 }
 
-function showTeamList() {
-    const $teamContent = document.getElementById('teamContent');
-    const team = db.filter(x => x.inTeam);
+function showTeamList(restore = {}) {
+    const content = document.getElementById('teamContent');
+    const scrollRegion = content.parentElement;
+    const team = db.filter(p => p.inTeam);
+    content.innerHTML = team.map(p => {
+        const name = p.nickname?.trim() || cap(p.name);
+        return `
+            <button type="button" class="team-item" data-id="${escapeHtml(p.id)}" title="${escapeHtml(name)}">
+                <img src="${escapeHtml(spriteUrlOf(p))}" alt="" width="64" height="64" />
+                <span class="team-name">${escapeHtml(name)}${p.shiny ? ' ★' : ''}
+                    <span class="muted">#${escapeHtml(p.dexId)}</span>
+                </span>
+            </button>
+        `;
+    }).join('') || '<p class="muted team-empty">Añade Pokémon al equipo desde la caja.</p>';
 
-    if (!team.length) {
-        $teamContent.innerHTML = `<div class="muted" style="padding:12px">No tienes Pokémon en el equipo todavía.</div>`;
-    } else {
-        $teamContent.innerHTML = team.map(p => {
-            const shinySymbol = p.shiny ? ' ★' : '';
-            const sprite = spriteUrlOf(p);
-            return `
-      <button class="team-item" data-id="${p.id}" title="#${p.dexId}">
-        <img src="${sprite}" alt="${p.name}" width="64" height="64" />
-        <div class="team-name">${cap(p.name)}${shinySymbol} <span class="muted">#${p.dexId}</span></div>
-      </button>
-    `;
-        }).join('');
+    if (!$teamDialog.open) $teamDialog.showModal();
+
+    for (const button of content.querySelectorAll('.team-item')) {
+        button.addEventListener('click', () => {
+            const pokemon = db.find(p => String(p.id) === button.dataset.id);
+            if (!pokemon) return;
+            const returnState = { id: button.dataset.id, scrollTop: scrollRegion.scrollTop };
+            function returnToTeam() {
+                delete $detailDialog.dataset.origin;
+                showTeamList(returnState);
+            }
+            $detailDialog.dataset.origin = 'team';
+            $detailDialog.addEventListener('close', () => {
+                if ($dialog.open) $dialog.addEventListener('close', returnToTeam, { once: true });
+                else returnToTeam();
+            }, { once: true });
+            $teamDialog.close();
+            showDetails(pokemon);
+        });
     }
 
-    $teamDialog.showModal();
-
-    $teamContent.querySelectorAll('.team-item').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const id = btn.dataset.id;
-            const pk = db.find(x => x.id === id);
-            if (pk) {
-                $teamDialog.close();
-                showDetails(pk);
-            }
-        });
-    });
+    if (restore.id) {
+        const button = Array.from(content.querySelectorAll('.team-item')).find(entry => entry.dataset.id === restore.id);
+        (button || document.getElementById('closeTeam')).focus({ preventScroll: true });
+        scrollRegion.scrollTop = restore.scrollTop;
+    }
 }
