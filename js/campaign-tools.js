@@ -548,11 +548,8 @@ async function changeBattlePokemonStatStage(roomId, participantId, pokemonId, st
     }
 
     const currentStage = battlePokemonStatStages(activeBattleRoom, participantId, pokemonId)[stat];
-    const stage = battleStatStage(currentStage + delta);
-    if (stage === currentStage) return;
-
     const updatedRoom = await window.Supa.setCampaignBattleStatStage(
-        roomId, participantId, pokemonId, stat, currentStage, stage
+        roomId, participantId, pokemonId, stat, currentStage, currentStage + delta
     );
     applyBattleRoomUpdate(updatedRoom);
 }

@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { PGlite } = require(path.join(process.env.PGLITE_PATH, 'dist/index.cjs'));
+const statStagesMigration = '20261216_campaign_battle_stat_stages.sql';
+const migrationSql = name => fs.readFileSync(path.join(__dirname, '../supabase/migrations', name), 'utf8');
 
 test('battle stat stages are atomic, owner-scoped and separate from saved Pokémon', async t => {
   const db = new PGlite();
@@ -53,9 +55,9 @@ test('battle stat stages are atomic, owner-scoped and separate from saved Pokém
       '20261215_shared_campaign_battles.sql',
       '20261215_campaign_battle_replacement.sql',
       '20261215_campaign_battle_turns.sql',
-      '20261216_campaign_battle_stat_stages.sql'
+      statStagesMigration
     ]) {
-      await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/migrations', migration), 'utf8'));
+      await db.exec(migrationSql(migration));
     }
     await db.query('insert into public.poke_boxes values ($1, $2)', [member, savedBox]);
     for (const [id, status] of [[room, 'active'], [otherRoom, 'active'], [closedRoom, 'closed']]) {
@@ -80,13 +82,13 @@ test('battle stat stages are atomic, owner-scoped and separate from saved Pokém
       assert.deepEqual(await roomData(), originalRoom);
     });
 
-    await t.test('restricts stat keys, bounds stages and requires one step per request', async () => {
+    await t.test('restricts stat keys and requires one step per request', async () => {
       await assert.rejects(stage('hp', 0, 1), /Invalid battle stat/);
       await assert.rejects(stage(null, 0, 1), /Invalid battle stat/);
-      await assert.rejects(stage('atk', 6, 7), /Invalid battle stat stage/);
-      await assert.rejects(stage('atk', -6, -7), /Invalid battle stat stage/);
+      await assert.rejects(stage('atk', null, 1), /Invalid battle stat stage/);
       await assert.rejects(stage('atk', 0, null), /Invalid battle stat stage/);
       await assert.rejects(stage('atk', 0, 2), /must change by one/);
+      await assert.rejects(stage('atk', -2147483648, 2147483647), /must change by one/);
     });
 
     await t.test('updates only this Pokémon in this room and treats the same retry as a no-op', async () => {
@@ -101,6 +103,22 @@ test('battle stat stages are atomic, owner-scoped and separate from saved Pokém
       assert.deepEqual(hostUpdate.data.statStages['member-slot'], { 'member-pokemon': { atk: 1 } });
       assert.deepEqual(hostUpdate.data.statStages['host-slot'], { 'host-pokemon': { atk: -1 } });
       await asUser(member);
+    });
+
+    await t.test('permits stages beyond six in both directions and preserves them when reapplied', async () => {
+      const inputs = { inRoom: otherRoom };
+      for (let before = 0; before < 7; before++) {
+        await stage('atk', before, before + 1, inputs);
+        await stage('spe', -before, -before - 1, inputs);
+      }
+      const modified = await roomData(otherRoom);
+      assert.deepEqual(modified.statStages['member-slot']['member-pokemon'], { atk: 7, spe: -7 });
+      await db.exec('reset role');
+      await db.exec(migrationSql(statStagesMigration));
+      await db.exec('set role authenticated');
+      assert.deepEqual(await roomData(otherRoom), modified);
+      const updated = await stage('atk', 7, 8, inputs);
+      assert.equal(updated.data.statStages['member-slot']['member-pokemon'].atk, 8);
     });
 
     await t.test('rejects a stale change to the same stat and merges changes to separate stats', async () => {

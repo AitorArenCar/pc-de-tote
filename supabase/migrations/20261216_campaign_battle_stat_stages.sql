@@ -26,11 +26,10 @@ begin
   if p_stat is null or p_stat not in ('atk', 'def', 'spa', 'spd', 'spe') then
     raise exception 'Invalid battle stat';
   end if;
-  if p_expected_stage is null or p_expected_stage not between -6 and 6
-     or p_stage is null or p_stage not between -6 and 6 then
+  if p_expected_stage is null or p_stage is null then
     raise exception 'Invalid battle stat stage';
   end if;
-  if abs(p_stage - p_expected_stage) <> 1 then
+  if abs(p_stage::bigint - p_expected_stage::bigint) <> 1 then
     raise exception 'Battle stat stages must change by one';
   end if;
 

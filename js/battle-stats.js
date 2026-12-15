@@ -1,10 +1,8 @@
-const BATTLE_STAT_STAGE_LIMIT = 6;
 const BATTLE_STAGE_STATS = ['atk', 'def', 'spa', 'spd', 'spe'];
 
 function battleStatStage(value) {
     const stage = Number(value);
-    if (!Number.isInteger(stage)) return 0;
-    return Math.max(-BATTLE_STAT_STAGE_LIMIT, Math.min(BATTLE_STAT_STAGE_LIMIT, stage));
+    return Number.isSafeInteger(stage) ? stage : 0;
 }
 
 function battleEffectiveStat(baseValue, stageValue) {

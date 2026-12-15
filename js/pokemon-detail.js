@@ -500,7 +500,7 @@ function setupBattleDetailStats(p, section, battle, readStages, refreshDamage) {
             row.value.textContent = pokemon.stats?.[row.stat] ?? 0;
             if (row.stage.textContent !== label) row.stage.textContent = label;
             for (const button of row.controls) {
-                button.disabled = saving || Math.abs(stage + Number(button.dataset.statDelta)) > BATTLE_STAT_STAGE_LIMIT;
+                button.disabled = saving;
             }
         }
         refreshDamage();
