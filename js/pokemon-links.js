@@ -54,18 +54,18 @@ function pokemonLinkLabel(entry) {
 
 function setupPokemonLinks(p, container, options = {}) {
     const linked = linkedPokemon(p);
-    const name = container.querySelector('.detail-title-name');
-    if (!name || linked.length < 2) return;
+    const formSelector = container.querySelector('.pokemon-form-selector');
+    if (!formSelector || linked.length < 2) return;
     const select = document.createElement('select');
     select.className = 'pkname pokemon-name-select';
-    select.setAttribute('aria-label', 'Cambiar de Pokémon enlazado');
     linked.forEach(entry => {
         const gender = entry.gender === 'male' ? ' ♂️' : entry.gender === 'female' ? ' ♀️' : '';
         const label = `${entry.nickname?.trim() ? entry.nickname + ' · ' : ''}${cap(entry.name)}${gender}${entry.shiny ? ' ★' : ''}`;
         select.add(new Option(label, entry.id));
     });
     select.value = p.id;
-    name.replaceWith(select);
+    formSelector.append(select);
+    formSelector.hidden = false;
     select.addEventListener('change', async () => {
         const target = linkedPokemon(p).find(entry => entry.id === select.value);
         if (target) {
@@ -73,6 +73,7 @@ function setupPokemonLinks(p, container, options = {}) {
             try {
                 await options.battle?.onLinkedPokemonChange?.(p, target);
                 await showDetails(target, options);
+                container.querySelector('.pokemon-name-select')?.focus({ preventScroll: true });
             } catch (error) {
                 select.value = p.id;
                 console.error('Error cambiando de forma enlazada en la batalla', error);

@@ -38,6 +38,7 @@ function setupBattleDetailControls(p, battleOptions) {
     const options = battleOptions.getBattleReplacementOptions();
     const section = document.createElement('section');
     section.className = 'battle-detail-switch';
+    document.getElementById('pokemonSummaryPanel').querySelector('.pokemon-summary-controls').prepend(section);
 
     const openButton = document.createElement('button');
     openButton.type = 'button';
@@ -56,7 +57,6 @@ function setupBattleDetailControls(p, battleOptions) {
         emptyMessage.className = 'muted small';
         emptyMessage.textContent = 'Todos tus Pokémon disponibles ya están en batalla.';
         section.append(openButton, emptyMessage);
-        document.getElementById('detailContent').prepend(section);
         return;
     }
 
@@ -89,7 +89,6 @@ function setupBattleDetailControls(p, battleOptions) {
     cancelButton.textContent = 'Cancelar';
     picker.append(label, confirmButton, cancelButton);
     section.append(openButton, picker);
-    document.getElementById('detailContent').prepend(section);
 
     openButton.addEventListener('click', () => {
         picker.hidden = false;
@@ -116,7 +115,6 @@ function setupBattleDetailControls(p, battleOptions) {
 }
 
 async function showDetails(p, options = {}) {
-    $detailDialog.querySelectorAll('.ability-tooltip, .helditem-tooltip, .move-damage-tooltip').forEach(tip => tip.remove());
     ensureExpFields(p);
     window.POKE_INDEX?.set(p.id, p);
 
@@ -133,14 +131,6 @@ async function showDetails(p, options = {}) {
     const abilityName = p.ability?.nameEs || '—';
     const abilityId = p.ability?.id || '';
 
-    if ((p.height == null || p.weight == null) && (p.dexId || p.name)) {
-        try {
-            const fresh = await fetchPokemonCore(p.dexId || p.name);
-            p.height = fresh.height;
-            p.weight = fresh.weight;
-            setDirty(true);
-        } catch (e) { console.warn('No se pudo completar height/weight', e); }
-    }
     ensureHp(p);
 
     const healButtonsHtml = Object.entries(ITEM_CATALOG).map(([key, def]) => {
@@ -164,13 +154,13 @@ async function showDetails(p, options = {}) {
     </div>
   `;
 
-    const height = p.height && !isNaN(p.height) ? (p.height / 10).toFixed(1) : '—';
-    const weight = p.weight && !isNaN(p.weight) ? (p.weight / 10).toFixed(1) : '—';
     const ballHtml = p.ball?.id
-        ? `<img class="ball-icon" alt="${p.ball?.nameEs || p.ball?.id}" src="${ballSpriteUrl(p.ball.id)}" onerror="this.style.display='none'">`
+        ? `<img class="ball-icon" alt="" src="${ballSpriteUrl(p.ball.id)}" onerror="this.style.display='none'">`
         : '';
 
     const teamHtml = teamIconSVG(!!p.inTeam);
+    const gender = { male: 'Macho', female: 'Hembra' }[p.gender] || 'Desconocido';
+    const heldItemName = escapeHtml(p.heldItem?.nameEs || '—');
 
     const rows = statOrder().map(id => {
         const v = p.stats?.[id] ?? 0;
@@ -183,105 +173,97 @@ async function showDetails(p, options = {}) {
         return `<span class="stat-badge">${statLabel(id)}: <strong>${v}</strong> ${plus ? '<span class="plus">+</span>' : ''}${minus ? '<span class="minus">–</span>' : ''}</span>`;
     }).join('');
 
-    const movePacks = [];
-    const moves = (p.moves || []);
-    for (const m of moves) {
-        if (!m?.id) { movePacks.push(null); continue; }
-        try { movePacks.push(await getMoveFullEs(m.id)); } catch { movePacks.push(null); }
-    }
-
-    const moveCards = movePacks.map(mp => {
-        if (!mp) {
-            return `
-        <div class="move-card">
-          <header style="background:rgba(255,255,255,.06);color:#e6eefb;">
-            <span>—</span><span class="move-type-tag">—</span>
-          </header>
-          <div class="move-body">
-            <div class="move-desc">Sin datos.</div>
-            <div class="move-meta">
-              <div><b>PP:</b> —</div><div><b>Daño:</b> —</div>
-              <div><b>Tipo de daño:</b> —</div><div><b>Precisión:</b> —</div>
-            </div>
-          </div>
-        </div>`;
-        }
-        const mmeta = TYPE_META[mp.type] || {};
-        const bg = mmeta.bg || 'rgba(255,255,255,.06)';
-        const fg = mmeta.fg || '#e6eefb';
-        const pp = mp.pp > 5 ? 'inf' : mp.pp;
-        const damage = calcDamageTier(mp.power);
-        return `
-      <div class="move-card">
-        <header style="background:${bg};color:${fg}">
-          <span>${mp.nameEs}</span>
-          <span class="move-type-tag" style="background:rgba(0,0,0,.08);color:${fg};border-color:rgba(0,0,0,.15)">${mp.typeEs}</span>
-        </header>
-        <div class="move-body">
-          <div class="move-desc">${mp.descEs}${mp.effectInfo ? ` - <span><b>${mp.effectInfo}</b></span>` : ''}</div>
-          <div class="move-meta">
-            <div><b>PP:</b> ${pp}</div>
-            <div><b>Daño:</b> ${damage}</div>
-            <div><b>Tipo de daño:</b> ${mp.classEs}</div>
-            <div><b>Precisión:</b> ${mp.accuracy === null ? '—' : mp.accuracy}</div>
-          </div>
-        </div>
-      </div>`;
-    }).join('');
-
     const $detailContent = document.getElementById('detailContent');
     $detailContent.innerHTML = `
-    <div class="detail-top">
-      <div class="detail-main-info">
-        <div class="detail-head">
-          <img width="120" height="120" alt="${p.name}" src="${spriteUrlOf(p)}" />
-          <div>
-            <div class="name-row-header">
-              <span class="pkname">${cap(p.name)}${p.shiny ? ' ★' : ''}</span>
-              <span class="muted">#${p.dexId}</span>
-              ${ballHtml}
-              ${teamHtml}
-            </div>${renderExpBlock(p)}
-            <div class="chips" style="margin-top:6px">${(p.types || []).map(typeChip).join('')}</div>
-            ${hpSection}
-            <div class="name-row-info">
-              <div class="name-row-info-left">
-                <div class="small" style="margin-top:6px">Nº personal: <strong>${(p.num && String(p.num).length) ? p.num : '—'}</strong></div>
-                <div class="small" style="margin-top:6px">Naturaleza: <strong>${natName}</strong></div>
-                <div class="small" style="margin-top:6px">Habilidad:
-                  ${abilityId ? `<button class="ability-link linklike" data-id="${abilityId}" type="button">${abilityName}</button>` : `<span>${abilityName}</span>`}
-                </div>
-              </div>
-              <div class="name-row-info-right">
-                <div class="small" style="margin-top:6px">Altura: <strong>${height} m</strong></div>
-                <div class="small" style="margin-top:6px">Peso: <strong>${weight} kg</strong></div>
-                <div class="small" style="margin-top:6px">Objeto:
-                  ${p.heldItem?.id
-                    ? `<button class="helditem-link linklike" data-id="${p.heldItem.id}" type="button">${p.heldItem.nameEs || "—"}</button>`
-                    : `<span>${p.heldItem?.nameEs || "—"}</span>`}
-                </div>
-              </div>
-            </div>
+    <section id="pokemonSummaryPanel" role="tabpanel" aria-labelledby="pokemonSummaryTab">
+      <div class="pokemon-summary">
+        <img class="pokemon-summary-sprite" width="120" height="120" alt="${escapeHtml(cap(p.name))}" src="${escapeHtml(spriteUrlOf(p))}" />
+        <div class="pokemon-summary-name">
+          <div class="name-row-header">
+            <span class="pkname">${escapeHtml(cap(p.name))}${p.shiny ? ' ★' : ''}</span>
+            <span class="muted">#${escapeHtml(p.dexId)}</span>
+            ${teamHtml}
           </div>
-          <div style="margin-left: 50px;">
-            <h3 style="margin:0 0 6px;font-size:14px">Estadísticas</h3>
-            <div class="detail-stats">${rows}</div>
-          </div>
+          <div class="chips">${(p.types || []).map(typeChip).join('')}</div>
+          <label class="pokemon-form-selector" hidden>Forma enlazada</label>
         </div>
       </div>
-    </div>
+      <div class="pokemon-summary-controls">
+        ${hpSection}
+        <div class="pokemon-summary-status small">Estado <strong id="pokemonHpStatus"></strong></div>
+        ${renderExpBlock(p)}
+        <div class="pokemon-summary-item small">Objeto equipado
+          ${p.heldItem?.id
+            ? `<button class="helditem-link linklike" type="button" aria-controls="pokemonHeldItemInfo" aria-expanded="false">${heldItemName}</button>`
+            : `<strong>${heldItemName}</strong>`}
+          <div id="pokemonHeldItemInfo" class="pokemon-info-description" hidden></div>
+        </div>
+      </div>
+      <div class="pokemon-summary-sections">
+        <details class="pokemon-section" ${options.battle ? 'open' : ''}>
+          <summary>Estadísticas</summary>
+          <div class="pokemon-section-body detail-stats">${rows}</div>
+        </details>
+        <details class="pokemon-section">
+          <summary>Naturaleza y habilidad</summary>
+          <div class="pokemon-section-body small">
+            <div>Naturaleza <strong>${escapeHtml(natName)}</strong></div>
+            <div>Habilidad
+              ${abilityId
+                ? `<button class="ability-link linklike" type="button" aria-controls="pokemonAbilityInfo" aria-expanded="false">${escapeHtml(abilityName)}</button>`
+                : `<strong>${escapeHtml(abilityName)}</strong>`}
+              <div id="pokemonAbilityInfo" class="pokemon-info-description" hidden></div>
+            </div>
+          </div>
+        </details>
+        <details class="pokemon-section">
+          <summary>Altura y peso</summary>
+          <div class="pokemon-section-body small">
+            <div>Altura <strong id="pokemonDetailHeight"></strong></div>
+            <div>Peso <strong id="pokemonDetailWeight"></strong></div>
+          </div>
+        </details>
+        <details class="pokemon-section">
+          <summary>Número personal</summary>
+          <div class="pokemon-section-body small">Nº personal <strong>${escapeHtml(p.num || '—')}</strong></div>
+        </details>
+        <details class="pokemon-section">
+          <summary>Poké Ball y género</summary>
+          <div class="pokemon-section-body small">
+            <div class="pokemon-detail-ball">Poké Ball ${ballHtml}<strong>${escapeHtml(p.ball?.nameEs || p.ball?.id || '—')}</strong></div>
+            <div>Género <strong>${gender}</strong></div>
+          </div>
+        </details>
+      </div>
+    </section>
+    <section id="pokemonAttacksPanel" role="tabpanel" aria-labelledby="pokemonAttacksTab" hidden>
+      <div class="moves-grid" aria-live="polite"></div>
+    </section>
+    <section id="pokemonNotesPanel" role="tabpanel" aria-labelledby="pokemonNotesTab" hidden>
+      <details class="rich-format-toggle"><summary>Formato de notas</summary></details>
+      <textarea id="notesBox" placeholder="Escribe tus notas…"></textarea>
+    </section>`;
 
-    <h3 style="margin:14px 0 6px;font-size:14px">Ataques</h3>
-    <div class="moves-grid">
-      ${moveCards || ''}
-    </div>
+    const heightLabel = $detailContent.querySelector('#pokemonDetailHeight');
+    const weightLabel = $detailContent.querySelector('#pokemonDetailWeight');
+    const updateMeasurements = () => {
+        heightLabel.textContent = measurementLabel(p.height, 'm');
+        weightLabel.textContent = measurementLabel(p.weight, 'kg');
+    };
+    updateMeasurements();
+    if ((p.height == null || p.weight == null) && (p.dexId || p.name)) {
+        fetchPokemonCore(p.dexId || p.name).then(fresh => {
+            if (!db.includes(p)) return;
+            p.height = fresh.height;
+            p.weight = fresh.weight;
+            setDirty(true);
+            updateMeasurements();
+        }).catch(error => console.warn('No se pudo completar height/weight', error));
+    }
 
-    <h3 style="margin:14px 0 6px;font-size:14px">Notas</h3>
-    <textarea id="notesBox" placeholder="Escribe tus notas..." style="width:95%;min-height:140px;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:inherit;resize:vertical;"></textarea>
-  `;
-
-    setupPokemonLinks(p, $detailTitle, options);
+    setupPokemonLinks(p, $detailContent, options);
     setupBattleDetailControls(p, options.battle);
+    setupPokemonDetailTabs($detailContent, p);
     if (p.teraType && Object.hasOwn(TYPE_META, p.teraType)) {
         const label = document.createElement('label');
         label.className = 'tera-toggle';
@@ -293,14 +275,14 @@ async function showDetails(p, options = {}) {
         toggle.addEventListener('change', () => {
             setPokemonTeraActive(p, toggle.checked);
             toggle.checked = !!p.teraActive;
-            $detailDialog.querySelectorAll('.move-damage-tooltip').forEach(tip => { tip.style.display = 'none'; });
+            $detailContent.querySelectorAll('.move-damage-btn[aria-expanded=true]').forEach(button => button.click());
         });
     }
 
     const $notes = document.getElementById('notesBox');
     if ($notes) {
         $notes.value = p.notes || '';
-        RichText.attach($notes);
+        RichText.attach($notes, { toolbarContainer: $notes.previousElementSibling });
         $notes.addEventListener('input', (e) => {
             const val = e.target.value;
             p.notes = val;
@@ -327,6 +309,8 @@ async function showDetails(p, options = {}) {
 
     function redrawHpUI() {
         refreshHpUI(p, box);
+        const hpStatus = $detailContent.querySelector('#pokemonHpStatus');
+        hpStatus.textContent = computeMaxHp(p) === 0 ? '—' : p.hpCurrent > 0 ? 'Consciente' : 'Debilitado';
     }
 
     $input.addEventListener('input', () => {
@@ -386,119 +370,35 @@ async function showDetails(p, options = {}) {
         btn.addEventListener('click', () => applyHealByItemKey(btn.dataset.key));
     });
 
-    setupAbilityTooltip();
-    setupHeldItemTooltip();
+    setupPokemonDescription($detailContent, '.ability-link', async () => {
+        const { text } = await getAbilityInfoEs(abilityId);
+        return escapeHtml(text || 'Sin descripción disponible.');
+    });
+    setupPokemonDescription($detailContent, '.helditem-link', () =>
+        RichText.render((p.heldItem?.effectText || '').trim() || 'Sin descripción disponible.'));
 
-    function setupAbilityTooltip() {
-        const btn = $detailContent.querySelector('.ability-link');
-        if (!btn) return;
-        const old = $detailDialog.querySelector('.ability-tooltip');
-        if (old) old.remove();
-        const tip = document.createElement('div');
-        tip.className = 'ability-tooltip muted';
-        tip.style.position = 'absolute';
-        tip.style.display = 'none';
-        tip.style.maxWidth = '320px';
-        tip.style.padding = '10px 12px';
-        tip.style.borderRadius = '10px';
-        tip.style.background = 'rgba(12, 18, 45, .98)';
-        tip.style.border = '1px solid rgba(255,255,255,.12)';
-        tip.style.fontSize = '12px';
-        tip.style.lineHeight = '1.4';
-        tip.style.zIndex = '9999';
-        $detailDialog.appendChild(tip);
+    const menu = document.getElementById('detailActions');
+    menu.open = false;
+    $detailDialog.onclick = event => {
+        if (!menu.contains(event.target)) menu.open = false;
+    };
+    $detailDialog.oncancel = event => {
+        if (!menu.open) return;
+        event.preventDefault();
+        menu.open = false;
+        menu.querySelector('summary').focus();
+    };
 
-        let pinned = false;
-        async function show() {
-            const id = btn.dataset.id;
-            const { text } = await getAbilityInfoEs(id);
-            tip.textContent = text || 'Sin descripción disponible.';
-            const br = btn.getBoundingClientRect();
-            const dr = $detailDialog.getBoundingClientRect();
-            const left = Math.min(br.left - dr.left, $detailDialog.clientWidth - 340);
-            const top = br.bottom - dr.top + 8;
-            tip.style.left = left + 'px';
-            tip.style.top = top + 'px';
-            tip.style.display = 'block';
-        }
-
-        function hide() { if (!pinned) tip.style.display = 'none'; }
-        btn.addEventListener('mouseenter', show);
-        btn.addEventListener('mouseleave', hide);
-        btn.addEventListener('focus', show);
-        btn.addEventListener('blur', hide);
-        btn.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            if (pinned) { pinned = false; tip.style.display = 'none'; return; }
-            await show();
-            pinned = true;
-        });
-        $detailDialog.addEventListener('click', (e) => {
-            if (!pinned) return;
-            if (e.target !== btn && !tip.contains(e.target)) {
-                pinned = false;
-                tip.style.display = 'none';
-            }
-        });
-    }
-
-    function setupHeldItemTooltip() {
-        const btn = $detailContent.querySelector('.helditem-link');
-        if (!btn || !p.heldItem) return;
-        const old = $detailDialog.querySelector('.helditem-tooltip');
-        if (old) old.remove();
-        const tip = document.createElement('div');
-        tip.className = 'helditem-tooltip muted';
-        tip.style.position = 'absolute';
-        tip.style.display = 'none';
-        tip.style.maxWidth = '320px';
-        tip.style.padding = '10px 12px';
-        tip.style.borderRadius = '10px';
-        tip.style.background = 'rgba(12, 18, 45, .98)';
-        tip.style.border = '1px solid rgba(255,255,255,.12)';
-        tip.style.fontSize = '12px';
-        tip.style.lineHeight = '1.4';
-        tip.style.zIndex = '9999';
-        $detailDialog.appendChild(tip);
-
-        let pinned = false;
-        function show() {
-            const text = (p.heldItem?.effectText || '').trim() || 'Sin descripción disponible.';
-            tip.innerHTML = RichText.render(text);
-            const br = btn.getBoundingClientRect();
-            const dr = $detailDialog.getBoundingClientRect();
-            const left = Math.min(br.left - dr.left, $detailDialog.clientWidth - 340);
-            const top = br.bottom - dr.top + 8;
-            tip.style.left = left + 'px';
-            tip.style.top = top + 'px';
-            tip.style.display = 'block';
-        }
-        function hide() { if (!pinned) tip.style.display = 'none'; }
-        btn.addEventListener('mouseenter', show);
-        btn.addEventListener('mouseleave', hide);
-        btn.addEventListener('focus', show);
-        btn.addEventListener('blur', hide);
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (pinned) { pinned = false; tip.style.display = 'none'; return; }
-            show();
-            pinned = true;
-        });
-        $detailDialog.addEventListener('click', (e) => {
-            if (!pinned) return;
-            if (e.target !== btn && !tip.contains(e.target)) {
-                pinned = false;
-                tip.style.display = 'none';
-            }
-        });
-    }
-
-    setupMovesDamageTooltips(p);
-
-    $detailDialog.showModal();
-
-    const $editDetail = document.getElementById('editDetail');
-    if ($editDetail) $editDetail.onclick = () => startEdit(p);
+    const edit = document.getElementById('editDetail');
+    const combatEdit = document.getElementById('editBattleDetail');
+    const deleteButton = document.getElementById('deleteDetail');
+    edit.hidden = !!options.battle;
+    combatEdit.hidden = !options.battle;
+    deleteButton.hidden = !!options.battle;
+    edit.onclick = combatEdit.onclick = () => startEdit(p);
+    deleteButton.onclick = () => {
+        if (removePokemonEntry(p)) $detailDialog.close();
+    };
     document.getElementById('duplicateDetail').onclick = () => {
         const copy = JSON.parse(JSON.stringify(p));
         copy.id = uuid();
@@ -514,6 +414,95 @@ async function showDetails(p, options = {}) {
     };
 
     redrawHpUI();
+    if (!$detailDialog.open) $detailDialog.showModal();
+}
+
+function measurementLabel(value, unit) {
+    return Number(value) > 0 ? `${(value / 10).toFixed(1)} ${unit}` : '—';
+}
+
+function removePokemonEntry(p) {
+    if (!db.some(entry => entry.id === p.id)) return false;
+    const displayName = (p.nickname?.trim() || cap(p.name))
+        + (typeof p.level === 'number' ? ` Nv.: ${p.level}` : '')
+        + (p.gender === 'male' ? ' ♂️' : p.gender === 'female' ? ' ♀️' : '')
+        + (p.shiny ? ' ★' : '');
+    if (!confirm(`¿Eliminar ${displayName}?`)) return false;
+    if (p.heldItem) {
+        try { window.Bag?.equipRelease?.(p.heldItem); } catch { }
+    }
+    db = db.filter(entry => entry.id !== p.id);
+    setDirty(true);
+    render();
+    return true;
+}
+
+function setupPokemonDescription(root, selector, loadHtml) {
+    const button = root.querySelector(selector);
+    if (!button) return;
+    const panel = root.querySelector('#' + button.getAttribute('aria-controls'));
+    let loading = false;
+    button.onclick = async () => {
+        panel.hidden = !panel.hidden;
+        button.setAttribute('aria-expanded', String(!panel.hidden));
+        if (panel.hidden || panel.dataset.loaded || loading) return;
+        loading = true;
+        panel.textContent = 'Cargando descripción…';
+        try {
+            panel.innerHTML = await loadHtml();
+            panel.dataset.loaded = 'true';
+        } catch {
+            panel.textContent = 'No se pudo cargar la descripción.';
+        } finally {
+            loading = false;
+        }
+    };
+}
+
+function setupPokemonDetailTabs(content, p) {
+    const tabList = $detailDialog.querySelector('.pokemon-detail-tabs');
+    const tabs = Array.from(tabList.querySelectorAll('[role=tab]'));
+    const scrollPositions = new Map();
+    const movesGrid = content.querySelector('.moves-grid');
+    let activeTab = null;
+    let movesLoaded = false;
+
+    function select(tab) {
+        if (activeTab === tab) return;
+        if (activeTab) scrollPositions.set(activeTab, content.scrollTop);
+        activeTab = tab;
+        for (const candidate of tabs) {
+            candidate.setAttribute('aria-selected', String(candidate === tab));
+            candidate.tabIndex = candidate === tab ? 0 : -1;
+            const panel = document.getElementById(candidate.getAttribute('aria-controls'));
+            panel.hidden = candidate !== tab;
+        }
+        content.scrollTop = scrollPositions.get(tab) || 0;
+        if (tab.dataset.detailTab === 'attacks' && !movesLoaded) {
+            movesLoaded = true;
+            loadPokemonDetailMoves(p, movesGrid);
+        }
+    }
+
+    tabList.onclick = event => {
+        const tab = event.target.closest('[role=tab]');
+        if (tab) select(tab);
+    };
+    tabList.onkeydown = event => {
+        const currentIndex = tabs.indexOf(event.target);
+        if (currentIndex === -1) return;
+        const nextIndex = {
+            ArrowLeft: (currentIndex + tabs.length - 1) % tabs.length,
+            ArrowRight: (currentIndex + 1) % tabs.length,
+            Home: 0,
+            End: tabs.length - 1
+        }[event.key];
+        if (nextIndex === undefined) return;
+        event.preventDefault();
+        select(tabs[nextIndex]);
+        tabs[nextIndex].focus();
+    };
+    select(tabs[0]);
 }
 
 function startEdit(p) {
@@ -633,129 +622,72 @@ function startEdit(p) {
     $dialog.showModal();
 }
 
-/**
- * Configura los tooltips de daño de movimientos
- */
-function setupMovesDamageTooltips(p) {
-    const moveCards = document.querySelectorAll('.move-card');
-    const moves = (p.moves || []);
+async function loadPokemonDetailMoves(p, grid) {
+    const moves = p.moves || [];
+    if (!moves.length) {
+        grid.innerHTML = '<p class="muted">Este Pokémon no tiene ataques asignados.</p>';
+        return;
+    }
+    grid.innerHTML = '<p class="muted">Cargando ataques…</p>';
+    const packs = await Promise.all(moves.map(move => move?.id ? getMoveFullEs(move.id).catch(() => null) : null));
+    if (!grid.isConnected) return;
+    grid.innerHTML = packs.map((move, index) => {
+        const meta = TYPE_META[move?.type] || {};
+        const background = meta.bg || 'rgba(255,255,255,.06)';
+        const color = meta.fg || '#e6eefb';
+        const pp = move?.pp > 5 ? 'inf' : move?.pp ?? '—';
+        const damage = move ? calcDamageTier(move.power) : '—';
+        return `
+        <details class="move-card">
+          <summary style="background:${background};color:${color}">
+            <span>${escapeHtml(move?.nameEs || moves[index]?.nameEs || '—')}</span>
+            <span class="move-type-tag" style="background:rgba(0,0,0,.08);color:${color};border-color:rgba(0,0,0,.15)">${escapeHtml(move?.typeEs || '—')}</span>
+          </summary>
+          <div class="move-body">
+            <div class="move-desc">${escapeHtml(move?.descEs || 'Sin datos.')}${move?.effectInfo ? ` - <b>${escapeHtml(move.effectInfo)}</b>` : ''}</div>
+            <div class="move-meta">
+              <div><b>PP:</b> ${pp}</div>
+              <div><b>Daño:</b> ${damage}</div>
+              <div><b>Tipo de daño:</b> ${escapeHtml(move?.classEs || '—')}</div>
+              <div><b>Precisión:</b> ${escapeHtml(move?.accuracy ?? '—')}</div>
+            </div>
+            ${move ? `<button class="btn move-damage-btn" type="button" aria-expanded="false" aria-controls="pokemonDamage${index}">Calcular daño</button>
+            <div id="pokemonDamage${index}" class="pokemon-info-description move-damage-view" hidden></div>` : ''}
+          </div>
+        </details>`;
+    }).join('');
 
-    moveCards.forEach((card, index) => {
-        const move = moves[index];
-        if (!move || !move.id) return;
-
-        card.style.cursor = 'pointer';
-        card.title = 'Clic para ver daño';
-
-        let damageTooltip = null;
-        let pinned = false;
-
-        async function show() {
-            if (!damageTooltip) {
-                damageTooltip = document.createElement('div');
-                damageTooltip.className = 'move-damage-tooltip';
-                damageTooltip.style.position = 'absolute';
-                damageTooltip.style.display = 'none';
-                damageTooltip.style.maxWidth = '400px';
-                damageTooltip.style.padding = '12px 14px';
-                damageTooltip.style.borderRadius = '10px';
-                damageTooltip.style.background = 'rgba(12, 18, 45, .98)';
-                damageTooltip.style.border = '1px solid rgba(255,255,255,.12)';
-                damageTooltip.style.fontSize = '12px';
-                damageTooltip.style.lineHeight = '1.5';
-                damageTooltip.style.zIndex = '9999';
-                damageTooltip.style.color = '#e6eefb';
-                $detailDialog.appendChild(damageTooltip);
-            }
-
-            try {
-                const moveData = await getMoveFullEs(move.id);
-                const damageInfo = calculateMoveDamage(p, moveData);
-
-                let contentHtml = `<strong>${moveData.nameEs}</strong><br/>`;
-
-                if (damageInfo.damage === null && !damageInfo.table) {
-                    contentHtml += damageInfo.description;
-                } else if (damageInfo.isVariablePower && damageInfo.table) {
-                    contentHtml += damageInfo.description;
-                    contentHtml += '<br/><br/><table style="width:100%; border-collapse:collapse;">';
-                    
-                    damageInfo.table.forEach((row, i) => {
-                        const keys = Object.keys(row);
-                        if (i === 0) {
-                            contentHtml += '<tr style="border-bottom:1px solid rgba(255,255,255,.15)">';
-                            keys.forEach(k => {
-                                const label = k === 'daño' ? 'Daño' :
-                                              k === 'nivel' ? 'Nivel' :
-                                              k === 'stacks' ? 'Estacks' :
-                                              k === 'rango' ? 'Rango' :
-                                              k === 'min' ? 'Mín' :
-                                              k === 'max' ? 'Máx' :
-                                              k === 'promedio' ? 'Promedio' :
-                                              k === 'condicion' ? 'Condición' :
-                                              k === 'estimado' ? 'Estimado' :
-                                              k === 'stat+stab' ? 'Daño Total' :
-                                              k;
-                                contentHtml += `<th style="text-align:left; padding:6px; font-weight:bold;">${label}</th>`;
-                            });
-                            contentHtml += '</tr>';
-                        }
-                        contentHtml += '<tr style="border-bottom:1px solid rgba(255,255,255,.08)">';
-                        keys.forEach(k => {
-                            contentHtml += `<td style="padding:6px;">${row[k]}</td>`;
-                        });
-                        contentHtml += '</tr>';
-                    });
-                    
-                    contentHtml += '</table>';
-                    
-                    if (damageInfo.note) {
-                        contentHtml += `<br/><em style="color:rgba(255,255,255,.6); font-size:11px;">${damageInfo.note}</em>`;
-                    }
-                } else {
-                    contentHtml += `<strong style="color:#7AC74C; font-size:14px;">${damageInfo.damage} de daño</strong>`;
-                    contentHtml += `<br/><small style="color:rgba(255,255,255,.7);">${damageInfo.description}</small>`;
+    grid.querySelectorAll('.move-card').forEach((card, index) => {
+        const button = card.querySelector('.move-damage-btn');
+        if (!button) return;
+        const panel = card.querySelector('.move-damage-view');
+        button.onclick = () => {
+            panel.hidden = !panel.hidden;
+            button.setAttribute('aria-expanded', String(!panel.hidden));
+            if (!panel.hidden) {
+                try { panel.innerHTML = renderMoveDamage(p, packs[index]); }
+                catch (error) {
+                    console.warn('Error calculando daño:', error);
+                    panel.textContent = 'No se pudo calcular el daño.';
                 }
-
-                const stab = calculateStab(p, moveData);
-                if (stab.applied) contentHtml += `<br/><small>${stab.text}</small>`;
-                damageTooltip.innerHTML = contentHtml;
-
-                const br = card.getBoundingClientRect();
-                const dr = $detailDialog.getBoundingClientRect();
-                const left = Math.max(0, Math.min(br.left - dr.left, $detailDialog.clientWidth - 420));
-                const top = Math.max(0, br.bottom - dr.top + 8);
-                damageTooltip.style.left = left + 'px';
-                damageTooltip.style.top = top + 'px';
-                damageTooltip.style.display = 'block';
-            } catch (e) {
-                console.warn('Error calculando daño:', e);
-                damageTooltip.innerHTML = '<strong>Error</strong><br/>No se pudo calcular el daño.';
-                const br = card.getBoundingClientRect();
-                const dr = $detailDialog.getBoundingClientRect();
-                damageTooltip.style.left = (br.left - dr.left) + 'px';
-                damageTooltip.style.top = (br.bottom - dr.top + 8) + 'px';
-                damageTooltip.style.display = 'block';
             }
-        }
-
-        function hide() { if (!pinned && damageTooltip) damageTooltip.style.display = 'none'; }
-
-        card.addEventListener('mouseenter', show);
-        card.addEventListener('mouseleave', hide);
-        card.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            await show();
-            pinned = !pinned;
-            if (!pinned) hide();
-        });
-
-        $detailDialog.addEventListener('click', (e) => {
-            if (!pinned) return;
-            if (!e.target.closest('.move-card') && damageTooltip && !damageTooltip.contains(e.target)) {
-                pinned = false;
-                hide();
-            }
-        });
+        };
     });
+}
+
+function renderMoveDamage(p, move) {
+    const info = calculateMoveDamage(p, move);
+    const stab = calculateStab(p, move);
+    const columns = { daño: 'Daño', nivel: 'Nivel', stacks: 'Estacks', rango: 'Rango', min: 'Mín',
+        max: 'Máx', promedio: 'Promedio', condicion: 'Condición', estimado: 'Estimado', 'stat+stab': 'Daño total' };
+    const table = info.isVariablePower && info.table?.length
+        ? `<table><thead><tr>${Object.keys(info.table[0]).map(key => `<th scope="col">${escapeHtml(columns[key] || key)}</th>`).join('')}</tr></thead>
+           <tbody>${info.table.map(row => `<tr>${Object.values(row).map(value => `<td>${escapeHtml(value)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+        : '';
+    return `
+        ${info.damage === null || table ? '' : `<strong class="move-total-damage">${info.damage} de daño</strong>`}
+        <div>${escapeHtml(info.description)}</div>
+        ${table}
+        ${info.note ? `<small><em>${escapeHtml(info.note)}</em></small>` : ''}
+        ${stab.applied ? `<div><small>${escapeHtml(stab.text)}</small></div>` : ''}`;
 }

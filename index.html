@@ -20,6 +20,7 @@
 
     <link rel="stylesheet" href="styles.css?v=6" />
     <link rel="stylesheet" href="mobile-nav.css" />
+    <link rel="stylesheet" href="pokemon-mobile.css" />
 </head>
 
 <body>
@@ -326,15 +327,31 @@
 
 
     <!-- Diálogo: detalles de Pokémon -->
-    <dialog id="detailDialog">
+    <dialog id="detailDialog" aria-labelledby="detailTitle">
         <div class="modal">
-            <header>
-                <h2 id="detailTitle" style="margin:0;font-size:18px">Detalles</h2>
-                <div class="spacer"></div>
-                <button id="duplicateDetail" class="btn" type="button">Duplicar</button>
-                <button id="editDetail" class="btn btn-primary" style="padding:6px 10px">Editar</button>
-                <button id="closeDetail" class="btn" style="padding:6px 10px">Cerrar</button>
+            <header class="pokemon-detail-header">
+                <h2 id="detailTitle">Detalles</h2>
+                <div class="pokemon-detail-actions">
+                    <button id="editDetail" class="btn btn-primary" type="button">Editar</button>
+                    <details id="detailActions" class="pokemon-detail-menu">
+                        <summary class="btn" aria-label="Más acciones" title="Más acciones">⋯</summary>
+                        <div class="status-menu">
+                            <button id="editBattleDetail" class="menu-item" type="button" hidden>Editar ficha</button>
+                            <button id="duplicateDetail" class="menu-item" type="button">Duplicar</button>
+                            <button id="deleteDetail" class="menu-item danger" type="button">Eliminar</button>
+                        </div>
+                    </details>
+                    <button id="closeDetail" class="btn" type="button">Cerrar</button>
+                </div>
             </header>
+            <div class="pokemon-detail-tabs" role="tablist" aria-label="Ficha de Pokémon">
+                <button id="pokemonSummaryTab" class="btn" type="button" role="tab" data-detail-tab="summary"
+                    aria-selected="true" aria-controls="pokemonSummaryPanel">Resumen</button>
+                <button id="pokemonAttacksTab" class="btn" type="button" role="tab" data-detail-tab="attacks"
+                    aria-selected="false" aria-controls="pokemonAttacksPanel" tabindex="-1">Ataques</button>
+                <button id="pokemonNotesTab" class="btn" type="button" role="tab" data-detail-tab="notes"
+                    aria-selected="false" aria-controls="pokemonNotesPanel" tabindex="-1">Notas</button>
+            </div>
             <div class="content" id="detailContent"></div>
         </div>
     </dialog>
