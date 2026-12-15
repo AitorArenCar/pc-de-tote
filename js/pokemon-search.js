@@ -30,54 +30,93 @@ async function fetchPokemonCore(idOrName) {
     };
 }
 
-// Maneja búsqueda de Pokémon
+let pokemonSearchVersion = 0;
+let loadingPokemonQuery = null;
+
+function resetPokemonSearch() {
+    clearTimeout($query._t);
+    pokemonSearchVersion++;
+    loadingPokemonQuery = null;
+}
+
+function isPokemonSearchCurrent(version, query) {
+    return version === pokemonSearchVersion && $dialog.open && !editMode && $query.value.trim() === query;
+}
+
+async function loadPokemonSearchPreview(id, query, version, message) {
+    loadingPokemonQuery = query;
+    $matches.hidden = true;
+    $feedback.textContent = message;
+    try {
+        const pokemon = await fetchPokemonCore(id);
+        if (!isPokemonSearchCurrent(version, query)) return;
+        showPreview(pokemon);
+        $feedback.textContent = '';
+    } catch (error) {
+        if (isPokemonSearchCurrent(version, query)) {
+            $feedback.textContent = error.message || 'No se pudo cargar el Pokémon.';
+            $matches.hidden = !$matches.childElementCount;
+        }
+    } finally {
+        if (version === pokemonSearchVersion) loadingPokemonQuery = null;
+    }
+}
+
 async function handleSearch() {
-    const q = $query.value.trim();
-    $result.innerHTML = '';
+    clearTimeout($query._t);
+    if (!$dialog.open || editMode) return;
+    const query = $query.value.trim();
+    if (loadingPokemonQuery === query) return;
+
+    const version = ++pokemonSearchVersion;
+    loadingPokemonQuery = null;
+    pendingBase = null;
+    $result.replaceChildren();
     $confirm.disabled = true;
     $extra.hidden = true;
     $matches.hidden = true;
-    $matches.innerHTML = '';
+    $matches.replaceChildren();
 
-    if (/^\d+$/.test(q)) {
-        $feedback.textContent = 'Buscando por número…';
-        try {
-            const p = await fetchPokemonCore(q);
-            showPreview(p);
-            $feedback.textContent = '';
-        } catch (e) {
-            $feedback.textContent = e.message;
-        }
+    if (/^\d+$/.test(query)) {
+        await loadPokemonSearchPreview(query, query, version, 'Buscando por número…');
         return;
     }
 
-    if (q.length < 2) {
+    if (query.length < 2) {
         $feedback.textContent = 'Escribe al menos 2 letras.';
         return;
     }
 
-    const { names } = await ensurePokemonIndex();
-    const s = norm(q);
-    const begins = names.filter(n => n.startsWith(s));
-    const includes = names.filter(n => !n.startsWith(s) && n.includes(s));
-    const list = [...begins, ...includes].slice(0, 30);
+    loadingPokemonQuery = query;
+    $feedback.textContent = 'Buscando Pokémon…';
+    try {
+        const { names } = await ensurePokemonIndex();
+        if (!isPokemonSearchCurrent(version, query)) return;
+        const searchTerm = norm(query);
+        const begins = names.filter(name => name.startsWith(searchTerm));
+        const includes = names.filter(name => !name.startsWith(searchTerm) && name.includes(searchTerm));
+        const list = [...begins, ...includes].slice(0, 30);
 
-    $feedback.textContent = list.length ? 'Elige una coincidencia:' : 'Sin resultados.';
-    if (!list.length) return;
-
-    $matches.hidden = false;
-    $matches.innerHTML = list.map(n => `<button data-name="${n}">${n}</button>`).join('');
-    $matches.querySelectorAll('button').forEach(btn => btn.addEventListener('click', async () => {
-        const name = btn.dataset.name;
-        $feedback.textContent = `Cargando ${name}…`;
-        try {
-            const p = await fetchPokemonCore(name);
-            showPreview(p);
-            $feedback.textContent = '';
-        } catch (e) {
-            $feedback.textContent = e.message;
+        $feedback.textContent = list.length ? 'Elige una coincidencia' : 'Sin resultados.';
+        if (!list.length) return;
+        $matches.hidden = false;
+        for (const name of list) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = name;
+            button.onclick = () => {
+                if (!isPokemonSearchCurrent(version, query) || loadingPokemonQuery === query) return;
+                loadPokemonSearchPreview(name, query, version, `Cargando ${name}…`);
+            };
+            $matches.append(button);
         }
-    }));
+    } catch (error) {
+        if (isPokemonSearchCurrent(version, query)) {
+            $feedback.textContent = error.message || 'No se pudo cargar el índice de Pokémon.';
+        }
+    } finally {
+        if (version === pokemonSearchVersion) loadingPokemonQuery = null;
+    }
 }
 
 // Limpia listas de movimientos

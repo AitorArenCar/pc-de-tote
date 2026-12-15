@@ -357,3 +357,194 @@
         grid-column: auto;
     }
 }
+
+#addDialog {
+    width: min(96vw, 760px);
+    overflow: hidden;
+}
+
+#addDialog .modal {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-width: 0;
+    max-height: var(--pokemon-dialog-height, calc(90dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+}
+
+#addDialog .modal .content {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 2px 16px 14px;
+    scroll-padding-block: 8px;
+}
+
+#addDialogTitle {
+    margin: 0;
+    font-size: 18px;
+}
+
+#addDialog.pokemon-editing .pokemon-add-search {
+    display: none;
+}
+
+#addDialog .pokemon-add-search .field {
+    margin-top: 0;
+}
+
+#addDialog .pokemon-add-search .row {
+    flex-wrap: nowrap;
+}
+
+#addDialog .pokemon-add-search .row input {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+}
+
+#addDialog #searchBtn,
+#addDialog .moves button,
+#addDialog .pokemon-move-fields > button {
+    min-height: 44px;
+}
+
+#addDialog .result {
+    grid-template-columns: minmax(56px, 76px) minmax(0, 1fr);
+    overflow-wrap: anywhere;
+}
+
+#addDialog .result-img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: contain;
+}
+
+#addDialog #extraFields:not([hidden]) {
+    display: grid;
+    gap: 7px;
+    margin-top: 10px;
+}
+
+#addDialog .pokemon-fields-grid,
+#addDialog .stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 8px;
+    margin: 0;
+}
+
+#addDialog .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#addDialog .field {
+    margin: 4px 0;
+    min-width: 0;
+}
+
+#addDialog .pokemon-nickname-field {
+    grid-column: 1 / -1;
+}
+
+#addDialog .field-checkbox .checkbox {
+    min-height: 44px;
+}
+
+#addDialog :is(input[type="text"], input[type="number"], input[type="search"], select) {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+    scroll-margin-block: 8px;
+}
+
+#addDialog input[type="search"] {
+    padding: 10px 12px;
+    color: #e6eefb;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 12px;
+    background: #0b1330;
+}
+
+#addDialog .pokemon-move-fields > button {
+    margin-top: 8px;
+}
+
+#addDialog .move-field {
+    box-sizing: border-box;
+    min-width: 0;
+    padding-inline-end: 48px;
+}
+
+#addDialog .move-remove {
+    box-sizing: border-box;
+    width: 44px;
+}
+
+#addDialog .pokemon-links-options {
+    max-height: none;
+    overflow: visible;
+    overflow-wrap: anywhere;
+}
+
+#addDialog .pokemon-links-options label {
+    min-height: 32px;
+}
+
+.pokemon-form-actions {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 8px 16px;
+    border-top: 1px solid rgba(255,255,255,.08);
+    background-color: #0b1020;
+}
+
+.pokemon-form-actions .btn {
+    min-height: 44px;
+}
+
+:is(#detailDialog, #addDialog).pokemon-keyboard-open {
+    position: fixed;
+    inset: var(--pokemon-dialog-top, 0) 0 auto;
+    margin: 4px auto;
+}
+
+#detailDialog.pokemon-keyboard-open .rich-editor {
+    min-height: 100px;
+}
+
+@media (max-width: 600px) {
+    #addDialog .modal .content {
+        padding: 2px 10px 12px;
+    }
+
+    #addDialog :is(input[type="text"], input[type="number"], input[type="search"], select) {
+        font-size: 16px;
+    }
+
+    #addDialog .pokemon-fields-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #addDialog .move-list,
+    #addDialog .combo-list {
+        position: static;
+        max-height: none;
+        overflow: visible;
+    }
+
+    .pokemon-form-actions {
+        padding-inline: 10px;
+    }
+}
+
+@media (orientation: landscape) {
+    :is(#detailDialog, #addDialog) {
+        max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 8px);
+    }
+}

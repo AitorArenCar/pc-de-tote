@@ -506,22 +506,9 @@ function setupPokemonDetailTabs(content, p) {
 }
 
 function startEdit(p) {
-    setupTeraTypeSelect(p.teraType || '');
-    editMode = true;
-    editingId = p.id;
-
     $detailDialog.close();
-
-    const addTitle = document.querySelector('#addDialog header h2');
-    if (addTitle) addTitle.textContent = 'Editar Pokémon';
-    if ($confirm) $confirm.textContent = 'Guardar cambios';
-
-    $feedback.textContent = '';
-    $matches.hidden = true;
-    $matches.innerHTML = '';
+    resetDialog(p);
     $query.value = `${cap(p.name)} (#${p.dexId})`;
-    $query.disabled = true;
-    $searchBtn.disabled = true;
 
     pendingBase = {
         dexId: p.dexId,
@@ -558,15 +545,6 @@ function startEdit(p) {
 
     $extra.hidden = false;
     $confirm.disabled = false;
-
-    setMoveSlots(p.moves || []);
-    const moveInputs = Array.from(document.querySelectorAll('.move-input'));
-    moveInputs.forEach((inp, i) => {
-        const mv = (p.moves || [])[i] || null;
-        inp.value = mv?.nameEs || '';
-        inp.dataset.selectedId = mv?.id || '';
-        inp.dataset.selectedEs = mv?.nameEs || '';
-    });
 
     const ballInput = document.getElementById('ballInput');
     if (ballInput) {
@@ -618,8 +596,8 @@ function startEdit(p) {
     const lvl = document.getElementById('levelInput');
     if (lvl) lvl.value = p.level || '';
 
-    setupPokemonLinkEditor(p);
     $dialog.showModal();
+    $dialog.querySelector('.content').scrollTop = 0;
 }
 
 async function loadPokemonDetailMoves(p, grid) {

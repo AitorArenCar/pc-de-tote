@@ -6,7 +6,7 @@ function addMoveSlot(move = null, focus = true) {
     const container = document.querySelector('#addDialog .moves');
     const field = document.createElement('div');
     field.className = 'move-field';
-    field.innerHTML = '<input class="move-input" type="text" /><button class="btn move-remove" type="button" title="Quitar ataque" aria-label="Quitar ataque">×</button><div class="move-list" hidden></div>';
+    field.innerHTML = '<input class="move-input" type="text" aria-label="Buscar ataque" /><button class="btn move-remove" type="button" title="Quitar ataque" aria-label="Quitar ataque">×</button><div class="move-list" hidden></div>';
     const input = field.querySelector('input');
     input.value = move?.nameEs || '';
     input.dataset.selectedId = move?.id || '';
@@ -35,94 +35,54 @@ function setupTeraTypeSelect(value = '') {
     select.value = value;
 }
 
-function resetDialog() {
-    setupTeraTypeSelect();
-    document.getElementById('pokemonLinkEditor')?.remove();
-    editMode = false;
-    editingId = null;
+function resetDialog(p = null) {
+    resetPokemonSearch();
+    setupTeraTypeSelect(p?.teraType || '');
+    editMode = !!p;
+    editingId = p?.id || null;
+    $dialog.classList.toggle('pokemon-editing', editMode);
+    document.getElementById('addDialogTitle').textContent = editMode ? 'Editar Pokémon' : 'Añadir Pokémon';
+    $confirm.textContent = editMode ? 'Guardar cambios' : 'Añadir a mi base';
+    for (const section of $extra.querySelectorAll('details')) {
+        section.open = section.id === 'pokemonMainFields';
+    }
+    $dialog.querySelector('.content').scrollTop = 0;
     $query.value = '';
-    $query.disabled = false;
-    $searchBtn.disabled = false;
+    $query.disabled = editMode;
+    $searchBtn.disabled = editMode;
     $feedback.textContent = '';
-    $matches.innerHTML = '';
+    $matches.replaceChildren();
     $matches.hidden = true;
     $extra.hidden = true;
     $confirm.disabled = true;
 
-    for (const id of ['nicknameInput', 'levelInput', 'numInput', 'heldItemInput']) {
+    for (const id of ['nicknameInput', 'levelInput', 'numInput', 'heldItemInput', 'natureInput', 'ballInput', 'abilityInput']) {
         const input = document.getElementById(id);
-        if (!input) continue;
         input.value = '';
-        input.dataset.selectedId = '';
-        input.dataset.selectedEs = '';
+        for (const key of ['selectedId', 'selectedEs', 'up', 'down']) delete input.dataset[key];
     }
     for (const stat of ['hp', 'atk', 'def', 'spa', 'spd', 'spe']) {
         const input = document.getElementById('stat_' + stat);
-        if (input) input.value = input.defaultValue || '';
+        input.value = input.defaultValue;
     }
-    const genderSelect = document.getElementById('genderSelect');
-    if (genderSelect) genderSelect.value = 'unknown';
+    document.getElementById('genderSelect').value = 'unknown';
+    document.getElementById('shinyToggle').checked = false;
     for (const id of ['natureMatches', 'ballMatches', 'abilityMatches', 'heldItemMatches']) {
         const list = document.getElementById(id);
-        if (list) {
-            list.innerHTML = '';
-            list.hidden = true;
-        }
+        list.replaceChildren();
+        list.hidden = true;
     }
-    setMoveSlots([]);
-    const nameInput = document.getElementById('nameInput');
-    if (nameInput) nameInput.value = '';
-
-    const natureInput = document.getElementById('natureInput');
-    if (natureInput) {
-        natureInput.value = '';
-        natureInput.dataset.selectedId = '';
-        natureInput.dataset.selectedEs = '';
-        natureInput.dataset.up = '';
-        natureInput.dataset.down = '';
-    }
-    const natureMatches = document.getElementById('natureMatches');
-    if (natureMatches) natureMatches.innerHTML = '';
-
-    const ballInput = document.getElementById('ballInput');
-    if (ballInput) {
-        ballInput.value = '';
-        ballInput.dataset.selectedId = '';
-        ballInput.dataset.selectedEs = '';
-    }
-    const ballMatches = document.getElementById('ballMatches');
-    if (ballMatches) ballMatches.innerHTML = '';
-
-    const abilityInput = document.getElementById('abilityInput');
-    if (abilityInput) {
-        abilityInput.value = '';
-        abilityInput.dataset.selectedId = '';
-        abilityInput.dataset.selectedEs = '';
-    }
-    const abilityMatches = document.getElementById('abilityMatches');
-    if (abilityMatches) abilityMatches.innerHTML = '';
-
-    const moveInputs = document.querySelectorAll('.move-input');
-    moveInputs.forEach(inp => {
-        inp.value = '';
-        inp.dataset.selectedId = '';
-        inp.dataset.selectedEs = '';
-        const listEl = inp.parentElement.querySelector('.move-list');
-        if (listEl) listEl.innerHTML = '';
-    });
-
+    setMoveSlots(p?.moves || []);
     pendingBase = null;
-    if ($result) $result.innerHTML = '';
-    const shinyToggle = document.getElementById('shinyToggle');
-    if (shinyToggle) shinyToggle.checked = false;
-    setupPokemonLinkEditor();
+    $result.replaceChildren();
+    setupPokemonLinkEditor(p);
 }
 
 // Evento: confirmar añadir/editar Pokémon
 function setupConfirmBtn() {
     if (!$confirm) return;
     $confirm.addEventListener('click', () => {
-        if (!pendingBase) return;
+        if (!$dialog.open || !pendingBase) return;
 
         const moveInputs = Array.from(document.querySelectorAll('.move-input'));
         const moves = moveInputs
@@ -216,11 +176,6 @@ function setupConfirmBtn() {
 
             editMode = false;
             editingId = null;
-            const addTitle = document.querySelector('#addDialog header h2');
-            if (addTitle) addTitle.textContent = 'Añadir Pokémon';
-            if ($confirm) $confirm.textContent = 'Añadir a mi base';
-            $query.disabled = false;
-            $searchBtn.disabled = false;
             $dialog.close();
             return;
         }
@@ -262,6 +217,10 @@ function setupConfirmBtn() {
 
 // Cierra listas al click fuera
 function setupDialogClosers() {
+    setupPokemonDialogViewport();
+    $dialog.addEventListener('close', () => {
+        if (!$dialog.open) resetPokemonSearch();
+    });
     document.addEventListener('click', (ev) => {
         const within = el => el && (el === ev.target || el.contains(ev.target));
 
@@ -293,4 +252,40 @@ function setupDialogClosers() {
             aL.innerHTML = '';
         }
     });
+}
+
+function setupPokemonDialogViewport() {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const dialogs = [$dialog, $detailDialog];
+
+    function fitDialogs() {
+        for (const dialog of dialogs) {
+            const focused = document.activeElement;
+            const keyboardVisible = dialog.open && dialog.contains(focused)
+                && focused.matches('input:not([type="checkbox"]), textarea, [contenteditable="true"]')
+                && window.innerHeight - viewport.height > 100;
+            dialog.classList.toggle('pokemon-keyboard-open', keyboardVisible);
+            if (!keyboardVisible) {
+                dialog.style.removeProperty('--pokemon-dialog-height');
+                dialog.style.removeProperty('--pokemon-dialog-top');
+                continue;
+            }
+
+            dialog.style.setProperty('--pokemon-dialog-top', viewport.offsetTop + 'px');
+            dialog.style.setProperty('--pokemon-dialog-height', Math.max(0, viewport.height - 8) + 'px');
+            const area = dialog.querySelector('.content').getBoundingClientRect();
+            const field = focused.getBoundingClientRect();
+            if (field.bottom > area.bottom || field.top < area.top) {
+                focused.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }
+        }
+    }
+
+    viewport.addEventListener('resize', fitDialogs);
+    viewport.addEventListener('scroll', fitDialogs);
+    for (const dialog of dialogs) {
+        dialog.addEventListener('focusin', fitDialogs);
+        dialog.addEventListener('close', fitDialogs);
+    }
 }

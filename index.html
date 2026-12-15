@@ -198,158 +198,129 @@
     </dialog>
 
     <!-- Diálogo: añadir Pokémon -->
-    <dialog id="addDialog">
+    <dialog id="addDialog" aria-labelledby="addDialogTitle">
         <div class="modal">
             <header>
-                <h2 style="margin:0;font-size:18px">Añadir Pokémon</h2>
-                <div class="spacer"></div>
-                <button id="closeDialog" class="btn" style="padding:6px 10px">Cerrar</button>
+                <h2 id="addDialogTitle" tabindex="-1" autofocus>Añadir Pokémon</h2>
             </header>
             <div class="content">
-                <!-- Búsqueda de Pokémon -->
-                <div class="field">
-                    <label for="query">Busca por nombre parcial o número</label>
-                    <div class="row">
-                        <input id="query" type="text" placeholder="Pikachu" />
-                        <button id="searchBtn" class="btn">Buscar</button>
+                <div class="pokemon-add-search">
+                    <div class="field">
+                        <label for="query">Busca por nombre parcial o número</label>
+                        <div class="row">
+                            <input id="query" type="text" placeholder="Pikachu" />
+                            <button id="searchBtn" class="btn" type="button">Buscar</button>
+                        </div>
                     </div>
+                    <div id="feedback" class="muted" role="status"></div>
+                    <div id="matches" class="matches" hidden></div>
                 </div>
-                <div id="feedback" class="muted"></div>
-                <div id="matches" class="matches" hidden></div>
-                <div id="searchResult" style="margin-top:12px;"></div>
+                <div id="searchResult"></div>
 
-                <!-- Campos extra -->
                 <div id="extraFields" class="extras" hidden>
-                    <div class="extras-grid">
-                        <!-- Columna izquierda: Estadísticas -->
-                        <div class="left">
-                            <div class="stats">
-                                <div class="stat"><label>PS</label><input type="number" id="stat_hp" min="0" /></div>
-                                <div class="stat"><label>Ataque</label><input type="number" id="stat_atk" min="0" />
-                                </div>
-                                <div class="stat"><label>Defensa</label><input type="number" id="stat_def" min="0" />
-                                </div>
-                                <div class="stat"><label>At. Esp.</label><input type="number" id="stat_spa" min="0" />
-                                </div>
-                                <div class="stat"><label>Def. Esp.</label><input type="number" id="stat_spd" min="0" />
-                                </div>
-                                <div class="stat"><label>Velocidad</label><input type="number" id="stat_spe" min="0" />
-                                </div>
+                    <details id="pokemonMainFields" class="pokemon-section" open>
+                        <summary>Información principal</summary>
+                        <div class="pokemon-section-body pokemon-fields-grid">
+                            <div class="field pokemon-nickname-field">
+                                <label for="nicknameInput">Mote</label>
+                                <input id="nicknameInput" type="text" placeholder="Escribe el mote" />
                             </div>
-                        </div>
-
-                        <!-- Columna derecha: resto de campos -->
-                        <div class="right">
-                            <div class="grid3">
-                                <div class="field">
-                                    <label for="numInput">Número</label>
-                                    <div class="combo">
-
-                                        <input id="numInput" type="number">
-                                    </div>
-                                </div>
-                                <div class="field">
-                                    <label for="nicknameInput">Mote</label>
-                                    <input id="nicknameInput" type="text" placeholder="Escribe el mote" />
-                                </div>
-                                <div class="field">
-                                    <label for="levelInput">Nivel</label>
-                                    <div class="combo">
-                                        <input id="levelInput" type="number" min="1" step="1" placeholder="" />
-                                    </div>
-                                </div>
-                                <div class="field">
-                                    <label for="genderSelect">Género</label>
-                                    <div class="combo">
-
-                                        <select id="genderSelect">
-                                            <option value="unknown">Desconocido</option>
-                                            <option value="male">Macho</option>
-                                            <option value="female">Hembra</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <div class="field">
-                                    <label for="teraTypeSelect">Teratipo ofensivo</label>
-                                    <select id="teraTypeSelect"><option value="">Sin teratipo</option></select>
-                                </div>
-                                <div class="field field-checkbox">
-                                    <label class="checkbox">
-                                        <input id="shinyToggle" type="checkbox" />
-                                        <span>Shiny</span>
-                                    </label>
-                                </div>
-
-                            </div>
-
-
-
-                            <div class="grid3">
-
-                                <div class="field">
-                                    <label for="ballInput">Poké Ball</label>
-                                    <div class="combo">
-                                        <input id="ballInput" type="text" placeholder="ultra ball, lujo, safari…" />
-                                        <div id="ballMatches" class="combo-list" hidden></div>
-                                    </div>
-                                </div>
-
-                                <div class="field">
-                                    <label for="natureInput">Naturaleza</label>
-                                    <div class="combo">
-                                        <input id="natureInput" type="text" placeholder="Firme, Miedosa, Serena…" />
-                                        <div id="natureMatches" class="combo-list" hidden></div>
-                                    </div>
-                                </div>
-                                <div class="field">
-                                    <label for="abilityInput">Habilidad</label>
-                                    <div class="combo">
-                                        <input id="abilityInput" type="text" placeholder="Escribe habilidad" />
-                                        <div id="abilityMatches" class="combo-list" hidden></div>
-                                    </div>
-                                <div class="field">
-                                    <label for="heldItemInput">Objeto equipado</label>
-                                    <div class="combo">
-                                        <input id="heldItemInput" type="text" placeholder="Buscar en mochila" />
-                                        <div id="heldItemMatches" class="combo-list" hidden></div>
-                                    </div>
-                                    <small class="muted">Se listan los objetos con cantidad &gt; 0 en tu mochila.</small>
-                                </div>
-
-                                </div>
-                            </div>
-
                             <div class="field">
-                                <label>Ataques</label>
-                                <button class="btn" type="button" onclick="addMoveSlot()">＋ Añadir ataque</button>
-                                <div class="moves">
-                                    <div class="move-field">
-                                        <input class="move-input" type="text" data-slot="0"
-                                            placeholder="Buscar movimiento" />
-                                        <div class="move-list" hidden></div>
-                                    </div>
-                                    <div class="move-field"><input class="move-input" type="text" data-slot="1"
-                                            placeholder="Buscar movimiento" />
-                                        <div class="move-list" hidden></div>
-                                    </div>
-                                    <div class="move-field"><input class="move-input" type="text" data-slot="2"
-                                            placeholder="Buscar movimiento" />
-                                        <div class="move-list" hidden></div>
-                                    </div>
-                                    <div class="move-field"><input class="move-input" type="text" data-slot="3"
-                                            placeholder="Buscar movimiento" />
-                                        <div class="move-list" hidden></div>
-                                    </div>
+                                <label for="levelInput">Nivel</label>
+                                <input id="levelInput" type="number" min="1" step="1" />
+                            </div>
+                            <div class="field">
+                                <label for="numInput">Número personal</label>
+                                <input id="numInput" type="number" />
+                            </div>
+                            <div class="field field-checkbox">
+                                <label class="checkbox"><input id="shinyToggle" type="checkbox" /> Shiny</label>
+                            </div>
+                        </div>
+                    </details>
+
+                    <details class="pokemon-section">
+                        <summary>Estadísticas</summary>
+                        <div class="pokemon-section-body stats">
+                            <div class="stat"><label for="stat_hp">PS</label><input id="stat_hp" type="number" min="0" /></div>
+                            <div class="stat"><label for="stat_atk">Ataque</label><input id="stat_atk" type="number" min="0" /></div>
+                            <div class="stat"><label for="stat_def">Defensa</label><input id="stat_def" type="number" min="0" /></div>
+                            <div class="stat"><label for="stat_spa">At. Esp.</label><input id="stat_spa" type="number" min="0" /></div>
+                            <div class="stat"><label for="stat_spd">Def. Esp.</label><input id="stat_spd" type="number" min="0" /></div>
+                            <div class="stat"><label for="stat_spe">Velocidad</label><input id="stat_spe" type="number" min="0" /></div>
+                        </div>
+                    </details>
+
+                    <details class="pokemon-section">
+                        <summary>Características adicionales</summary>
+                        <div class="pokemon-section-body pokemon-fields-grid">
+                            <div class="field">
+                                <label for="genderSelect">Género</label>
+                                <select id="genderSelect">
+                                    <option value="unknown">Desconocido</option>
+                                    <option value="male">Macho</option>
+                                    <option value="female">Hembra</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="teraTypeSelect">Teratipo ofensivo</label>
+                                <select id="teraTypeSelect"><option value="">Sin teratipo</option></select>
+                            </div>
+                            <div class="field">
+                                <label for="ballInput">Poké Ball</label>
+                                <div class="combo">
+                                    <input id="ballInput" type="text" placeholder="ultra ball, lujo, safari…" />
+                                    <div id="ballMatches" class="combo-list" hidden></div>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label for="natureInput">Naturaleza</label>
+                                <div class="combo">
+                                    <input id="natureInput" type="text" placeholder="Firme, Miedosa, Serena…" />
+                                    <div id="natureMatches" class="combo-list" hidden></div>
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label for="abilityInput">Habilidad</label>
+                                <div class="combo">
+                                    <input id="abilityInput" type="text" placeholder="Escribe habilidad" />
+                                    <div id="abilityMatches" class="combo-list" hidden></div>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                </div>
+                    </details>
 
-                <div class="row" style="justify-content:flex-end;margin-top:14px">
-                    <button id="confirmBtn" class="btn btn-primary" disabled>Añadir a mi base</button>
+                    <details class="pokemon-section">
+                        <summary>Objeto equipado</summary>
+                        <div class="pokemon-section-body">
+                            <div class="field">
+                                <label for="heldItemInput">Buscar en mochila</label>
+                                <div class="combo">
+                                    <input id="heldItemInput" type="text" placeholder="Nombre del objeto" />
+                                    <div id="heldItemMatches" class="combo-list" hidden></div>
+                                </div>
+                                <small class="muted">Solo se muestran los objetos disponibles en tu mochila.</small>
+                            </div>
+                        </div>
+                    </details>
+
+                    <details class="pokemon-section">
+                        <summary>Ataques</summary>
+                        <div class="pokemon-section-body pokemon-move-fields">
+                            <div class="moves"></div>
+                            <button class="btn" type="button" onclick="addMoveSlot()">＋ Añadir ataque</button>
+                        </div>
+                    </details>
+
+                    <details id="pokemonLinkSection" class="pokemon-section">
+                        <summary>Formas enlazadas</summary>
+                    </details>
                 </div>
             </div>
+            <footer class="pokemon-form-actions">
+                <button id="closeDialog" class="btn" type="button">Cancelar</button>
+                <button id="confirmBtn" class="btn btn-primary" type="button" disabled>Añadir a mi base</button>
+            </footer>
         </div>
     </dialog>
 

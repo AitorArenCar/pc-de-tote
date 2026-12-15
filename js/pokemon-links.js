@@ -90,18 +90,16 @@ function setupPokemonLinkEditor(p = null) {
     const section = document.createElement('section');
     section.id = 'pokemonLinkEditor';
     section.dataset.pid = p?.id || '';
-    section.className = 'pokemon-links';
+    section.className = 'pokemon-section-body pokemon-link-editor';
     section.innerHTML = `
-        <details>
-            <summary>Enlazar forma</summary>
-            <p class="muted small">Marca las formas que quieres enlazar. Compartirán nivel, género, mote, Poké Ball, estado shiny, experiencia y porcentaje de vida; cada una conserva sus estadísticas y ataques. Si eliges una de otro grupo, se moverá a este.</p>
-            <p class="muted small">${p ? 'Al guardar, se usarán los datos compartidos de este Pokémon para las formas seleccionadas.' : 'El nuevo Pokémon tomará los datos compartidos de la primera forma seleccionada en la lista.'}</p>
-            <input type="search" aria-label="Buscar Pokémon para enlazar" placeholder="Buscar por nombre, apodo o número…">
-            <div class="pokemon-links-options"></div>
-            <p class="muted small pokemon-links-empty" hidden>No hay coincidencias.</p>
-            <p class="muted small">Los enlaces se aplicarán al guardar el Pokémon.</p>
-        </details>`;
-    document.getElementById('extraFields').append(section);
+        <p class="muted small">Marca las formas que quieres enlazar. Compartirán nivel, género, mote, Poké Ball, estado shiny, experiencia y porcentaje de vida; cada una conserva sus estadísticas y ataques. Si eliges una de otro grupo, se moverá a este.</p>
+        <p class="muted small">${p ? 'Al guardar, se usarán los datos compartidos de este Pokémon para las formas seleccionadas.' : 'El nuevo Pokémon tomará los datos compartidos de la primera forma seleccionada en la lista.'}</p>
+        <input type="search" aria-label="Buscar Pokémon para enlazar" placeholder="Buscar por nombre, apodo o número…">
+        <div class="pokemon-links-options"></div>
+        <p class="muted small pokemon-links-empty" hidden>No hay coincidencias.</p>
+        <p class="muted small">Los enlaces se aplicarán al guardar el Pokémon.</p>
+        `;
+    document.getElementById('pokemonLinkSection').append(section);
     const options = section.querySelector('.pokemon-links-options');
     function refresh() {
         const linked = p ? linkedPokemon(p) : [];
