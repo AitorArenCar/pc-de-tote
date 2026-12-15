@@ -17,7 +17,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     $hamburgerBtn = document.getElementById('hamburgerBtn');
     $boxSwitchBtn = document.getElementById('boxSwitchBtn');
     $boxSwitchMenu = document.getElementById('boxSwitchMenu');
-    $menuOverlay = document.getElementById('menuOverlay');
     $statusBtn = document.getElementById('statusBtn');
     $statusMenu = document.getElementById('statusMenu');
     $cloudBtn = document.getElementById('cloudBtn');

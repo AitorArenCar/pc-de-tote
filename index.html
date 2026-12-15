@@ -92,68 +92,42 @@
         </button>
     </nav>
 
-    <!-- Menú lateral -->
-    <nav id="sideMenu" class="side-menu" aria-label="Menú principal" hidden>
+    <dialog id="sideMenu" class="side-menu" aria-labelledby="moreTitle">
         <div class="side-menu-content">
-            <!-- Sección 1: Pokémon -->
-            <div class="menu-section">
-                <h3 class="menu-section-title">Pokémon</h3>
-                <button id="healAllBtn" class="menu-btn" title="Poner la vida de todos al máximo">💊 Curar todos</button>
-                <button id="sideMasterBtn" class="menu-btn campaign-feature" hidden>📝 Notas del máster</button>
-                <button id="sideBattleBtn" class="menu-btn campaign-feature" hidden>⚔️ Batalla</button>
-                <details class="menu-disclosure">
-                    <summary>🔄 Intercambios</summary>
-                    <button id="sideTradeBtn" class="menu-btn" title="Intercambiar Pokémon">Crear solicitud</button>
-                    <button id="sidePendingTradesBtn" class="menu-btn" title="Ver solicitudes de intercambio">Buzón de solicitudes (0)</button>
-                </details>
-            </div>
-
-            <!-- Separador -->
-            <div class="menu-sep"></div>
-
-            <!-- Sección 2: Base de datos -->
-            <div class="menu-section">
-                <details class="menu-disclosure">
-                    <summary>Base de datos</summary>
-                    <button id="sideMenuOpen" class="menu-btn">📥 Importar datos</button>
-                    <button id="sideMenuSave" class="menu-btn">💾 Guardar</button>
-                    <button id="sideMenuBg" class="menu-btn">🖼️ Cambiar fondo</button>
-                    <button id="sideMenuBgClear" class="menu-btn danger">🧹 Quitar fondo</button>
-                </details>
-            </div>
-
-            <!-- Separador -->
-            <div class="menu-sep"></div>
-
-            <!-- Sección 3: Nube -->
-            <div class="menu-section">
-                <h3 class="menu-section-title">Nube</h3>
-                <div class="status-wrap cloud-wrap side-cloud-login">
-                    <button id="cloudBtn" class="menu-btn cloud-login-btn" aria-haspopup="true" aria-expanded="false" title="Iniciar sesión">Iniciar sesión</button>
-                    <div id="cloudMenu" class="status-menu" hidden>
-                        <button id="cloudMenuSave" class="menu-item">Guardar en nube</button>
-                        <button id="cloudMenuLoad" class="menu-item">Cargar desde nube</button>
-                        <div class="menu-sep"></div>
-                        <button id="cloudMenuBackup" class="menu-item">Crear copia de seguridad</button>
-                        <button id="cloudMenuRestoreBackup" class="menu-item">Restaurar copia</button>
-                        <div class="menu-sep"></div>
-                        <button id="cloudMenuSignout" class="menu-item danger">Cerrar sesión</button>
-                    </div>
+            <header class="more-header">
+                <h2 id="moreTitle">Más</h2>
+                <button id="closeMore" class="btn" type="button" autofocus>Cerrar</button>
+            </header>
+            <details class="menu-disclosure" name="more-section">
+                <summary>Herramientas</summary>
+                <button id="healAllBtn" class="menu-btn" type="button" title="Poner la vida de todos al máximo">💊 Curar todos</button>
+                <button id="sideMasterBtn" class="menu-btn campaign-feature" type="button" hidden>📝 Notas del máster</button>
+            </details>
+            <details class="menu-disclosure" name="more-section">
+                <summary>Personalización</summary>
+                <button id="sideMenuBg" class="menu-btn" type="button">🖼️ Cambiar fondo</button>
+                <button id="sideMenuBgClear" class="menu-btn danger" type="button">🧹 Quitar fondo</button>
+            </details>
+            <details class="menu-disclosure" name="more-section">
+                <summary>Gestión de datos</summary>
+                <button id="sideMenuOpen" class="menu-btn" type="button">📥 Importar datos</button>
+                <button id="sideMenuSave" class="menu-btn" type="button">💾 Guardar archivo</button>
+                <button id="manageBoxesBtn" class="menu-btn" type="button">Gestionar cajas</button>
+            </details>
+            <details class="menu-disclosure" name="more-section">
+                <summary>Cuenta y nube</summary>
+                <button id="cloudBtn" class="menu-btn" type="button">Iniciar sesión</button>
+                <div id="cloudMenu" hidden>
+                    <p id="cloudAccount" class="muted small"></p>
+                    <button id="cloudMenuSave" class="menu-btn" type="button">Guardar en nube</button>
+                    <button id="cloudMenuLoad" class="menu-btn" type="button">Cargar desde nube</button>
+                    <button id="cloudMenuBackup" class="menu-btn" type="button">Crear copia de seguridad</button>
+                    <button id="cloudMenuRestoreBackup" class="menu-btn" type="button">Restaurar copia</button>
+                    <button id="cloudMenuSignout" class="menu-btn danger" type="button">Cerrar sesión</button>
                 </div>
-            </div>
-            <div id="sideCloudSection" hidden>
-                <button id="sideCloudStatus" type="button" hidden>☁️ Nube</button>
-                <button id="sideCloudSave" type="button" hidden>📤 Guardar en nube</button>
-                <button id="sideCloudLoad" type="button" hidden>📥 Cargar desde nube</button>
-                <button id="sideCloudBackup" type="button" hidden>🗄️ Crear copia de seguridad</button>
-                <button id="sideCloudRestoreBackup" type="button" hidden>↩️ Restaurar copia</button>
-                <button id="sideCloudSignout" type="button" hidden>🚪 Cerrar sesión</button>
-            </div>
+            </details>
         </div>
-    </nav>
-
-    <!-- Overlay para cerrar el menú -->
-    <div id="menuOverlay" class="menu-overlay" hidden></div>
+    </dialog>
 
     <!-- Inputs ocultos -->
     <input id="openInput" type="file" accept="application/json" class="hidden-input" />

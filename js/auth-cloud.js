@@ -657,34 +657,24 @@ function setupCloudButtons() {
     const $cloudOut = document.getElementById('cloudMenuSignout');
 
     $cloudSave?.addEventListener('click', async () => {
-        if ($cloudMenu) $cloudMenu.hidden = true;
-        if ($cloudBtn) $cloudBtn.setAttribute('aria-expanded', 'false');
         await saveToSupabase({ manual: true });
         updateCloudStatus();
     });
 
     $cloudLoad?.addEventListener('click', async () => {
-        if ($cloudMenu) $cloudMenu.hidden = true;
-        if ($cloudBtn) $cloudBtn.setAttribute('aria-expanded', 'false');
         await loadFromSupabase();
         updateCloudStatus();
     });
 
     $cloudBackup?.addEventListener('click', async () => {
-        if ($cloudMenu) $cloudMenu.hidden = true;
-        if ($cloudBtn) $cloudBtn.setAttribute('aria-expanded', 'false');
         await createManualBackup();
     });
 
     $cloudRestoreBackup?.addEventListener('click', async () => {
-        if ($cloudMenu) $cloudMenu.hidden = true;
-        if ($cloudBtn) $cloudBtn.setAttribute('aria-expanded', 'false');
         await restoreBackupFromCloud();
     });
 
     $cloudOut?.addEventListener('click', async () => {
-        if ($cloudMenu) $cloudMenu.hidden = true;
-        if ($cloudBtn) $cloudBtn.setAttribute('aria-expanded', 'false');
         try {
             await window.Supa?.signOut?.();
         } catch { }

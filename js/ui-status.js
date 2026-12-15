@@ -52,38 +52,11 @@ function updateBoxSwitchUI() {
 }
 
 function updateCloudStatus() {
-    const base = __cloudEmail ? `Nube: ${__cloudEmail}` : 'Nube: desconectado';
-    const text = dirty ? `${base} • sincronizando cambios` : base;
-
-    if ($cloudBtn) {
-        const label = __isLoggedIn ? text : 'Iniciar sesión';
-        $cloudBtn.textContent = label;
-        $cloudBtn.title = label;
-        $cloudBtn.classList.remove('disabled');
-    }
-
-    const $sideCloudSection = document.getElementById('sideCloudSection');
-    const $sideCloudStatus = document.getElementById('sideCloudStatus');
-    if ($sideCloudSection) {
-        $sideCloudSection.hidden = true;
-    }
-    if ($sideCloudStatus) {
-        const prefix = '☁️ ';
-        $sideCloudStatus.textContent = `${prefix}${__cloudEmail ? base : 'Nube'}`;
-        $sideCloudStatus.title = base;
-        $sideCloudStatus.classList.toggle('disabled', !__isLoggedIn);
-    }
-
-    const $sideCloudSave = document.getElementById('sideCloudSave');
-    const $sideCloudLoad = document.getElementById('sideCloudLoad');
-    const $sideCloudBackup = document.getElementById('sideCloudBackup');
-    const $sideCloudRestoreBackup = document.getElementById('sideCloudRestoreBackup');
-    const $sideCloudSignout = document.getElementById('sideCloudSignout');
-    if ($sideCloudSave) $sideCloudSave.hidden = !__isLoggedIn;
-    if ($sideCloudLoad) $sideCloudLoad.hidden = !__isLoggedIn;
-    if ($sideCloudBackup) $sideCloudBackup.hidden = !__isLoggedIn;
-    if ($sideCloudRestoreBackup) $sideCloudRestoreBackup.hidden = !__isLoggedIn;
-    if ($sideCloudSignout) $sideCloudSignout.hidden = !__isLoggedIn;
+    const account = document.getElementById('cloudAccount');
+    const label = __cloudEmail || 'Sesión iniciada';
+    if (account) account.textContent = dirty ? `${label} • sincronizando cambios` : label;
+    if ($cloudBtn) $cloudBtn.hidden = __isLoggedIn;
+    if ($cloudMenu) $cloudMenu.hidden = !__isLoggedIn;
 }
 
 // Equipo

@@ -35,7 +35,6 @@ let $sideMenu = null;
 let $hamburgerBtn = null;
 let $boxSwitchBtn = null;
 let $boxSwitchMenu = null;
-let $menuOverlay = null;
 
 // UI refs
 let $statusBtn = null;

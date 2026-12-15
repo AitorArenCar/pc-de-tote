@@ -21,7 +21,7 @@ function setupMobileNavigation() {
         team: '#teamDialog[open]',
         bag: '#bagDialog[open]',
         social: '#socialDialog[open], #tradeInitDialog[open], #tradePendingDialog[open], #battleDialog[open]',
-        more: '#sideMenu[open], #sideMenu:not(dialog):not([hidden]), #masterNotesDialog[open], #authDialog[open]'
+        more: '#sideMenu[open], #masterNotesDialog[open], #authDialog[open]'
     };
 
     function syncSection() {
@@ -31,11 +31,11 @@ function setupMobileNavigation() {
             else button.removeAttribute('aria-current');
         }
         const more = nav.querySelector('[data-section="more"]');
-        more.setAttribute('aria-expanded', String(!!document.querySelector('#sideMenu[open], #sideMenu:not(dialog):not([hidden])')));
+        more.setAttribute('aria-expanded', String(!!document.querySelector('#sideMenu[open]')));
     }
 
     const observer = new MutationObserver(syncSection);
-    for (const dialog of document.querySelectorAll('dialog, #sideMenu')) {
-        observer.observe(dialog, { attributes: true, attributeFilter: ['open', 'hidden'] });
+    for (const dialog of document.querySelectorAll('dialog')) {
+        observer.observe(dialog, { attributes: true, attributeFilter: ['open'] });
     }
 }
