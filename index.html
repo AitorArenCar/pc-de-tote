@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="styles.css?v=6" />
     <link rel="stylesheet" href="mobile-nav.css" />
     <link rel="stylesheet" href="pokemon-mobile.css" />
+    <link rel="stylesheet" href="bag-mobile.css" />
 </head>
 
 <body>
@@ -372,24 +373,24 @@
     </dialog>
 
 <!-- Diálogo: mochila -->
-<dialog id="bagDialog" class="bagDialog">
+<dialog id="bagDialog" class="bagDialog" aria-labelledby="bagTitle">
   <header>
-      <h2 id="bagTitle" style="margin:0;font-size:18px; color: white;">Mochila</h2>
-      <div class="spacer"></div>
-      <button id="closeBag" class="btn" style="padding:6px 10px">Cerrar</button>
-    </header>
+    <h2 id="bagTitle">Mochila</h2>
+    <button id="closeBag" class="btn" type="button">Cerrar</button>
+  </header>
   <div class="modal modal-mochila">
-
-
-    <!-- NUEVO: pestañas -->
     <nav id="bagTabs" class="bag-tabs" aria-label="Bolsillos de la mochila"></nav>
 
-    <div class="bag-actions">
-      <button id="openBagAddBtn" class="btn btn-primary" type="button">Añadir objeto</button>
-      <button id="openCustomItemBtn" class="btn" type="button">Crear custom</button>
+    <div id="bagActions" class="bag-actions">
+      <details id="bagAddOptions" class="bag-add-options">
+        <summary class="btn btn-primary">Añadir</summary>
+        <div class="bag-add-options-panel">
+          <button id="openBagAddBtn" class="btn" type="button">Añadir objeto</button>
+          <button id="openCustomItemBtn" class="btn" type="button">Crear custom</button>
+        </div>
+      </details>
     </div>
 
-    <!-- NUEVO: contenedor scrolleable -->
     <div id="bagScroll" class="bag-scroll">
       <div id="bagContent"></div>
     </div>

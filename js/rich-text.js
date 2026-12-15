@@ -51,7 +51,7 @@ window.RichText = (() => {
             .replace(/^---[ \t]*$/gm, '<hr>')
             .replace(/\n/g, '<br>');
     }
-    function attach(input) {
+    function attach(input, { toolbarContainer } = {}) {
         if (!input || input.dataset.richText) return;
         input.dataset.richText = 'true';
         const toolbar = document.createElement('div');
@@ -71,7 +71,8 @@ window.RichText = (() => {
         const label = document.querySelector('label[for="' + input.id + '"]');
         if (label) label.htmlFor = editor.id;
         input.hidden = true;
-        input.before(toolbar);
+        if (toolbarContainer) toolbarContainer.append(toolbar);
+        else input.before(toolbar);
         input.after(editor);
         let savedRange = null;
         const remember = () => {

@@ -1,0 +1,197 @@
+#bagDialog[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 24px);
+}
+
+#bagDialog > header {
+  flex: none;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+
+#bagTitle {
+  margin: 0;
+  min-width: 0;
+  color: white;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+#bagDialog .modal-mochila {
+  box-sizing: border-box;
+  min-height: 0;
+}
+
+#bagDialog .bag-scroll {
+  min-height: 0;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block: 12px;
+}
+
+#bagDialog .bag-tabs {
+  flex: none;
+}
+
+#bagDialog .bag-tab[aria-current="true"] {
+  border-color: var(--ring);
+  background: #142450;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, .35) inset;
+}
+
+#bagDialog .bag-actions {
+  flex: none;
+  display: flex;
+  padding-block: 4px;
+  z-index: 3;
+}
+
+#bagDialog .bag-actions[hidden] {
+  display: none;
+}
+
+.bag-add-options {
+  position: relative;
+}
+
+.bag-add-options-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline-start: 0;
+  display: grid;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 8px;
+  background: #0e1631;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .28);
+}
+
+#bagDialog .btn {
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+#bagDialog summary.btn {
+  width: fit-content;
+  min-width: 0;
+  line-height: 22px;
+}
+
+#bagDialog .bag-detail-head {
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+}
+
+#bagDialog .bag-detail-stepper {
+  grid-template-columns: 44px minmax(36px, auto) 44px;
+}
+
+#bagDialog .bag-detail-stepper button {
+  width: 44px;
+  height: 44px;
+}
+
+#bagDialog .bag-detail-stepper strong {
+  padding-inline: 8px;
+  min-height: 44px;
+}
+
+#bagDialog .bag-detail-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#bagDialog .bag-detail-edit > .bag-custom-editor {
+  margin-block-start: 10px;
+}
+
+#bagDialog .bag-add-row {
+  grid-template-columns: max-content minmax(50px, 72px) 1fr;
+}
+
+#bagDialog .bag-add-row > * {
+  grid-column: auto;
+}
+
+#bagDialog .bag-add-row input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+#bagDialog .combo input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+#bagAddStatus:empty {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  #bagDialog[open] {
+    max-height: 100dvh;
+    margin: 0;
+  }
+
+  #bagDialog > header {
+    padding-top: calc(10px + env(safe-area-inset-top));
+  }
+
+  #bagDialog .modal-mochila {
+    flex: 1;
+    height: auto;
+    max-height: none;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  #bagDialog .bag-tabs {
+    gap: 4px;
+    min-height: 54px;
+    max-height: none;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+
+  #bagDialog .bag-tab {
+    flex: 0 1 44px;
+    min-width: 0;
+    width: 44px;
+    height: 44px;
+  }
+
+  #bagDialog .bag-tab img {
+    width: 24px;
+    height: 24px;
+  }
+
+  #bagDialog .bag-item-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  #bagDialog input,
+  #bagDialog select,
+  #bagDialog .rich-editor {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 430px) {
+  #bagDialog .bag-detail-head {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+
+  #bagDialog .bag-detail-head img {
+    width: 48px;
+    height: 48px;
+  }
+
+  #bagDialog .bag-detail-stepper {
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+}

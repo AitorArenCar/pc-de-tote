@@ -144,7 +144,8 @@
     }
   })();
   let viewMode = 'list';
-  let detailRef = null;
+  let detailId = null;
+  const pocketScroll = new Map();
   const refreshingMachinePacks = new Set();
   let _onChange = null;
 
@@ -258,7 +259,9 @@
   }
 
   async function addByIdPokeApi(id, qty){
+    const owner = bagStorageKey();
     const full = await window.ItemsAPI.getItemFull(id);
+    if (owner !== bagStorageKey()) return false;
     const pocketReal = mapPocketFromApi(full.pocket);
     const pocket = pocketReal || pocketFromCategory(full.category);
     const nameEs = full.nameEs || full.name;
@@ -278,6 +281,7 @@
       displayName: display,
       searchText: full.searchText || '',
     });
+    return true;
   }
 
   function mergeMachineFullIntoPack(id, full) {
@@ -316,7 +320,7 @@
     refreshingMachinePacks.add(key);
     window.ItemsAPI.getItemFull(key).then(full => {
       const changed = mergeMachineFullIntoPack(key, full);
-      if (changed && detailRef?.id === key && viewMode === 'detail') render();
+      if (changed && detailId === key && !$('#bagContent .bag-detail-edit')?.open) render();
     }).catch(() => {}).finally(() => {
       refreshingMachinePacks.delete(key);
     });
@@ -364,9 +368,6 @@
 
     delete bag.pockets[loc.pocket][id];
     bag.pockets[targetPocket][id] = updated;
-    activePocket = targetPocket;
-    detailRef = { pocket: targetPocket, id };
-    rememberPocket();
     notify();
     return true;
   }
@@ -520,14 +521,20 @@
   const $title = () => document.querySelector('#bagTitle');
   const $content = () => document.querySelector('#bagContent');
   const $tabs = () => document.querySelector('#bagTabs');
-  const $closeBtn = () => document.querySelector('#closeBag');
-  const $openBagAddBtn = () => document.querySelector('#openBagAddBtn');
-  const $openCustomItemBtn = () => document.querySelector('#openCustomItemBtn');
+  const $scroll = () => $('#bagScroll');
+  const $actions = () => $('#bagActions');
+  const $addOptions = () => $('#bagAddOptions');
 
-  function resetBagScroll() {
-    if (!document.body.classList.contains('mobile-ui-preview')) return;
-    const scroll = document.querySelector('#bagScroll');
-    if (scroll) scroll.scrollTop = 0;
+  function showPocket(pocket = activePocket, focusId = null) {
+    activePocket = pocket;
+    viewMode = 'list';
+    detailId = null;
+    rememberPocket();
+    render();
+    if (focusId) {
+      const item = [...$content().querySelectorAll('.bag-item')].find(row => row.dataset.id === focusId);
+      (item || $tabs()?.querySelector('.active'))?.focus({ preventScroll: true });
+    }
   }
 
   function count(dict) {
@@ -535,9 +542,9 @@
   }
 
   function currentTitle() {
-    if (viewMode === 'add') return 'Mochila -> Añadir objeto';
-    if (viewMode === 'custom-create') return 'Mochila -> Crear custom';
-    return `Mochila -> ${POCKET_META[activePocket]?.title || 'Objetos'}`;
+    if (viewMode === 'add') return 'Mochila · Añadir objeto';
+    if (viewMode === 'custom-create') return 'Mochila · Crear custom';
+    return `Mochila · ${POCKET_META[activePocket].title}`;
   }
 
   function renderTitle() {
@@ -551,8 +558,8 @@
     tabs.innerHTML = POCKET_KEYS.map(key => {
       const meta = POCKET_META[key];
       const n = count(bag.pockets[key] || {});
-      const isActive = key === activePocket && viewMode !== 'add' && viewMode !== 'custom-create';
-      return `<button class="bag-tab ${isActive ? 'active' : ''}" data-pocket="${key}" aria-selected="${isActive ? 'true' : 'false'}" title="${attr(meta.title)}" aria-label="${attr(meta.title)}">
+      const isActive = key === activePocket;
+      return `<button type="button" class="bag-tab ${isActive ? 'active' : ''}" data-pocket="${key}" aria-current="${isActive}" title="${attr(meta.title)}" aria-label="${attr(`${meta.title}, ${n} objetos`)}">
         <img src="${attr(meta.icon)}" alt="" />
         <span class="count">${n}</span>
       </button>`;
@@ -560,12 +567,8 @@
 
     tabs.querySelectorAll('.bag-tab').forEach(btn => {
       btn.onclick = () => {
-        activePocket = btn.dataset.pocket;
-        viewMode = 'list';
-        detailRef = null;
-        rememberPocket();
-        resetBagScroll();
-        render();
+        showPocket(btn.dataset.pocket);
+        $tabs()?.querySelector('.active')?.focus({ preventScroll: true });
       };
     });
   }
@@ -590,7 +593,7 @@
     if (!items.length) {
       return `<div class="bag-empty">No hay objetos en ${escapeHtml(POCKET_META[activePocket]?.title || 'este bolsillo')}.</div>`;
     }
-    return `<section id="pocket-${attr(activePocket)}" class="bag-list">
+    return `<section id="pocket-${attr(activePocket)}" class="bag-list" data-pocket="${attr(activePocket)}">
       ${items.map(p => itemRow(activePocket, p)).join('')}
     </section>`;
   }
@@ -599,7 +602,7 @@
     return `
       <div class="bag-detail-stepper" data-id="${attr(pack.id)}">
         <button class="bag-detail-dec" type="button" aria-label="Quitar uno">-</button>
-        <strong>${Number(pack.qty || 0)}</strong>
+        <strong aria-live="polite" aria-label="Cantidad">${Number(pack.qty || 0)}</strong>
         <button class="bag-detail-inc" type="button" aria-label="Añadir uno">+</button>
       </div>
     `;
@@ -621,58 +624,41 @@
     `;
   }
 
-  function renderDetailView() {
-    const loc = detailRef ? findItemLocation(detailRef.id) : null;
-    if (!loc) {
-      viewMode = 'list';
-      detailRef = null;
-      return renderListView();
-    }
-    const pack = loc.pack;
-    const pocketTitle = POCKET_META[loc.pocket]?.title || loc.pocket;
+  function renderDetailView({ pack, pocket }) {
+    const pocketTitle = POCKET_META[pocket].title;
     const effect = (pack.effectText || '').trim();
     const isCustom = isCustomItem(pack);
-
-    if (isCustom) {
-      return `
-        <section class="bag-detail">
-          <button class="bag-back btn" type="button">&larr; Volver</button>
-          <div class="bag-detail-head">
-            <img src="${attr(iconForPack(pack))}" alt="" />
-            <div>
-              <h3>${escapeHtml(displayName(pack))}</h3>
-              <p>${escapeHtml(pocketTitle)}</p>
-            </div>
-          </div>
-          ${renderStepper(pack)}
-          <div class="bag-custom-editor">
-            <label for="customEditName">Nombre</label>
-            <input id="customEditName" type="text" value="${attr(pack.nameEs)}" />
-            <label for="customEditDesc">Descripción</label>
-            <textarea id="customEditDesc" rows="4">${escapeHtml(effect)}</textarea>
-            <label for="customEditPocket">Bolsillo</label>
-            <select id="customEditPocket">${pocketOptions(loc.pocket)}</select>
-            ${iconPickerHtml({ inputId: 'customEditIcon', listId: 'customEditIconList', previewId: 'customEditIconPreview', selectedSprite: pack.sprite || CUSTOM_DEFAULT_ICON })}
-            <button id="customSaveBtn" class="btn btn-primary" type="button">Guardar cambios</button>
-          </div>
-        </section>
-      `;
-    }
+    const editor = isCustom ? `
+      <label for="customEditName">Nombre</label>
+      <input id="customEditName" type="text" value="${attr(pack.nameEs)}" />
+      <label for="customEditDesc">Descripción</label>
+      <textarea id="customEditDesc" rows="4">${escapeHtml(effect)}</textarea>
+      <label for="customEditPocket">Bolsillo</label>
+      <select id="customEditPocket">${pocketOptions(pocket)}</select>
+      ${iconPickerHtml({ inputId: 'customEditIcon', listId: 'customEditIconList', previewId: 'customEditIconPreview', selectedSprite: pack.sprite || CUSTOM_DEFAULT_ICON })}
+      <button id="customSaveBtn" class="btn btn-primary" type="button">Guardar cambios</button>
+    ` : `
+      <label for="itemEditDesc">Descripción</label>
+      <textarea id="itemEditDesc" rows="4">${escapeHtml(effect)}</textarea>
+      <button id="itemSaveDesc" class="btn btn-primary" type="button">Guardar descripción</button>
+    `;
 
     return `
       <section class="bag-detail">
-        <button class="bag-back btn" type="button">&larr; Volver</button>
+        <button class="bag-back btn" type="button">&larr; ${escapeHtml(POCKET_META[activePocket].title)}</button>
         <div class="bag-detail-head">
           <img src="${attr(iconForPack(pack))}" alt="" />
           <div>
             <h3>${escapeHtml(displayName(pack))}</h3>
             <p>${escapeHtml(pocketTitle)}</p>
           </div>
+          ${renderStepper(pack)}
         </div>
-        ${renderStepper(pack)}
-        <label for="itemEditDesc">Descripción</label>
-        <textarea id="itemEditDesc" rows="4" style="width:100%">${escapeHtml(effect)}</textarea>
-        <button id="itemSaveDesc" class="btn" type="button">Guardar descripción</button>
+        <div class="bag-detail-text">${RichText.render(effect) || '<span class="muted">Sin descripción.</span>'}</div>
+        <details class="bag-detail-edit">
+          <summary class="btn">${isCustom ? 'Editar objeto' : 'Editar descripción'}</summary>
+          <div class="bag-custom-editor">${editor}</div>
+        </details>
       </section>
     `;
   }
@@ -693,6 +679,7 @@
           <input id="itemQtyInput" type="number" min="1" max="999" value="1" />
           <button id="addToBagBtn" class="btn btn-primary" type="button">Añadir</button>
         </div>
+        <div id="bagAddStatus" class="muted" role="status"></div>
       </section>
     `;
   }
@@ -719,12 +706,10 @@
   function wireListHandlers() {
     document.querySelectorAll('#bagContent .bag-item').forEach(row => {
       row.onclick = () => {
-        activePocket = row.dataset.pocket || activePocket;
-        detailRef = { pocket: activePocket, id: row.dataset.id };
+        detailId = row.dataset.id;
         viewMode = 'detail';
-        rememberPocket();
-        resetBagScroll();
         render();
+        $('#bagContent .bag-back')?.focus({ preventScroll: true });
       };
     });
   }
@@ -734,38 +719,44 @@
     RichText.attach(itemDesc);
     const saveDesc = document.querySelector('#itemSaveDesc');
     if (saveDesc) saveDesc.onclick = () => {
-      const loc = detailRef && findItemLocation(detailRef.id);
+      const loc = findItemLocation(detailId);
       if (!loc) return;
       loc.pack.effectText = itemDesc.value;
       loc.pack.descriptionEdited = true;
       notify();
       render();
+      $('#bagContent .bag-detail-edit summary')?.focus({ preventScroll: true });
     };
     RichText.attach(document.querySelector('#customEditDesc'));
-    if (detailRef) refreshMachinePack(detailRef.id);
+    refreshMachinePack(detailId);
 
     const back = document.querySelector('#bagContent .bag-back');
-    if (back) back.onclick = () => { viewMode = 'list'; detailRef = null; resetBagScroll(); render(); };
+    if (back) back.onclick = () => showPocket(activePocket, detailId);
 
     const stepper = document.querySelector('#bagContent .bag-detail-stepper');
     if (stepper) {
       const id = stepper.dataset.id;
+      const updateQuantity = () => {
+        const loc = findItemLocation(id);
+        if (!loc) {
+          showPocket(activePocket, id);
+          return;
+        }
+        stepper.querySelector('strong').textContent = loc.pack.qty;
+        renderTabs();
+      };
       stepper.querySelector('.bag-detail-inc')?.addEventListener('click', () => {
         inc(activePocket, id);
-        render();
+        updateQuantity();
       });
       stepper.querySelector('.bag-detail-dec')?.addEventListener('click', () => {
         dec(activePocket, id);
-        if (!findItemLocation(id)) {
-          viewMode = 'list';
-          detailRef = null;
-        }
-        render();
+        updateQuantity();
       });
     }
 
     const save = document.querySelector('#customSaveBtn');
-    if (save && detailRef) {
+    if (save) {
       wireCustomIconPicker('customEditIcon', 'customEditIconList', 'customEditIconPreview');
       save.onclick = () => {
         const name = (document.querySelector('#customEditName')?.value || '').trim();
@@ -773,8 +764,9 @@
         const pocket = document.querySelector('#customEditPocket')?.value || 'key';
         const sprite = document.querySelector('#customEditIcon')?.dataset.iconSprite || CUSTOM_DEFAULT_ICON;
         if (!name) return;
-        updateCustom(detailRef.id, { name, desc, pocket, sprite });
+        updateCustom(detailId, { name, desc, pocket, sprite });
         render();
+        $('#bagContent .bag-detail-edit summary')?.focus({ preventScroll: true });
       };
     }
   }
@@ -818,12 +810,13 @@
 
   function wireAddViewHandlers() {
     const back = document.querySelector('#bagContent .bag-back');
-    if (back) back.onclick = () => { viewMode = 'list'; resetBagScroll(); render(); };
+    if (back) back.onclick = cancelAdd;
 
     const inp = document.querySelector('#itemSearchInput');
     const list = document.querySelector('#itemSearchList');
     const qty = document.querySelector('#itemQtyInput');
     const btn = document.querySelector('#addToBagBtn');
+    const status = document.querySelector('#bagAddStatus');
     if (!inp || !list || !qty || !btn || !window.ItemsAPI) return;
 
     window.ItemsAPI.init({ lang: 'es' }).then(() => {
@@ -834,21 +827,27 @@
       const id = inp.dataset.selectedId;
       const n = Math.max(1, Math.min(999, Number(qty.value || 1)));
       if (!id) return;
-      await addByIdPokeApi(id, n);
-      const loc = findItemLocation(String(id));
-      if (loc) activePocket = loc.pocket;
-      viewMode = 'list';
-      detailRef = null;
-      rememberPocket();
-      resetBagScroll();
-      render();
+      btn.disabled = true;
+      status.textContent = 'Añadiendo objeto…';
+      try {
+        const added = await addByIdPokeApi(id, n);
+        if (added && btn.isConnected && $('#bagDialog')?.open) {
+          const loc = findItemLocation(String(id));
+          showPocket(loc?.pocket, String(id));
+        }
+        status.textContent = '';
+      } catch {
+        status.textContent = 'No se pudo añadir el objeto. Inténtalo de nuevo.';
+      } finally {
+        btn.disabled = false;
+      }
     };
   }
 
   function wireCreateCustomHandlers() {
     RichText.attach(document.querySelector('#customCreateDesc'));
     const back = document.querySelector('#bagContent .bag-back');
-    if (back) back.onclick = () => { viewMode = 'list'; resetBagScroll(); render(); };
+    if (back) back.onclick = cancelAdd;
 
     const btn = document.querySelector('#customCreateBtn');
     if (!btn) return;
@@ -865,65 +864,103 @@
         return;
       }
       addCustom(name, desc, qty, pocket, sprite);
-      activePocket = normalizePocket(pocket);
-      viewMode = 'list';
-      rememberPocket();
-      resetBagScroll();
-      render();
+      showPocket(normalizePocket(pocket));
+      $addOptions()?.querySelector('summary')?.focus({ preventScroll: true });
     };
   }
 
-  function wireHeaderActions() {
-    const addBtn = $openBagAddBtn();
-    if (addBtn) addBtn.onclick = () => { viewMode = 'add'; detailRef = null; resetBagScroll(); render(); };
-    const customBtn = $openCustomItemBtn();
-    if (customBtn) customBtn.onclick = () => { viewMode = 'custom-create'; detailRef = null; resetBagScroll(); render(); };
+  function cancelAdd() {
+    showPocket();
+    $addOptions()?.querySelector('summary')?.focus({ preventScroll: true });
   }
 
-  function render() {
-    if (!$content()) return;
+  function openAddView(mode) {
+    const options = $addOptions();
+    if (options) options.open = false;
+    viewMode = mode;
+    detailId = null;
+    render();
+    $('#bagContent .bag-back')?.focus({ preventScroll: true });
+  }
+
+  function render({ reopening = false } = {}) {
+    const content = $content();
+    const scroll = $scroll();
+    if (!content || !scroll) return;
+    const oldList = content.querySelector('.bag-list');
+    if (oldList && !reopening && $('#bagDialog')?.open) {
+      pocketScroll.set(oldList.dataset.pocket, scroll.scrollTop);
+    }
+    const detail = viewMode === 'detail' ? findItemLocation(detailId) : null;
+    if (viewMode === 'detail' && !detail) {
+      viewMode = 'list';
+      detailId = null;
+    }
     renderTitle();
     renderTabs();
-    wireHeaderActions();
+    const actions = $actions();
+    if (actions) actions.hidden = viewMode !== 'list';
+    if (viewMode !== 'list') scroll.scrollTop = 0;
 
-    if (viewMode === 'detail') {
-      $content().innerHTML = renderDetailView();
+    if (detail) {
+      content.innerHTML = renderDetailView(detail);
       wireDetailHandlers();
       return;
     }
 
     if (viewMode === 'add') {
-      $content().innerHTML = renderAddView();
+      content.innerHTML = renderAddView();
       wireAddViewHandlers();
       return;
     }
 
     if (viewMode === 'custom-create') {
-      $content().innerHTML = renderCreateCustomView();
+      content.innerHTML = renderCreateCustomView();
       wireCreateCustomHandlers();
       return;
     }
 
-    $content().innerHTML = renderListView();
+    content.innerHTML = renderListView();
+    scroll.scrollTop = pocketScroll.get(activePocket) || 0;
     wireListHandlers();
   }
 
   function open() {
-    const hasItems = POCKET_KEYS.find(k => Object.keys(bag.pockets[k] || {}).length);
-    if (!Object.keys(bag.pockets[activePocket] || {}).length && hasItems) activePocket = hasItems;
-    viewMode = 'list';
-    detailRef = null;
-    render();
     const dialog = document.querySelector('#bagDialog');
-    dialog?.showModal();
-    resetBagScroll();
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    viewMode = 'list';
+    detailId = null;
+    render({ reopening: true });
+    $('#closeBag')?.focus({ preventScroll: true });
   }
 
   function init() {
     bag = loadBagFromStorage();
-    const c = $closeBtn();
-    if (c) c.onclick = () => document.querySelector('#bagDialog')?.close();
-    wireHeaderActions();
+    const dialog = $('#bagDialog');
+    const options = $addOptions();
+    const close = $('#closeBag');
+    if (close) close.onclick = () => dialog?.close();
+    const add = $('#openBagAddBtn');
+    if (add) add.onclick = () => openAddView('add');
+    const custom = $('#openCustomItemBtn');
+    if (custom) custom.onclick = () => openAddView('custom-create');
+    if (!dialog || !options) return;
+    dialog.onclick = event => {
+      if (!options.contains(event.target)) options.open = false;
+    };
+    dialog.oncancel = event => {
+      if (!options.open) return;
+      event.preventDefault();
+      options.open = false;
+      options.querySelector('summary')?.focus({ preventScroll: true });
+    };
+    const scroll = $scroll();
+    if (scroll) scroll.onscroll = () => {
+      const currentList = $content()?.querySelector('.bag-list');
+      if (currentList && dialog.open) pocketScroll.set(currentList.dataset.pocket, scroll.scrollTop);
+    };
+    dialog.onclose = () => { options.open = false; };
   }
 
   window.Bag = {
