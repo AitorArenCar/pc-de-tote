@@ -2404,14 +2404,19 @@ background: linear-gradient(90deg, rgba(214, 255, 143, 1) 0%, rgba(75, 247, 17, 
 .battle-card-speed small {
   color: var(--muted);
   font-size: 11px;
+  white-space: nowrap;
 }
+
+.battle-speed-bonus { color: #4ade80; }
+.battle-speed-penalty { color: #f87171; }
 
 .battle-speed-doubles {
   display: flex;
+  width: max-content;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 3px;
-  max-width: 90px;
+  max-width: 112px;
   margin-top: 3px;
 }
 

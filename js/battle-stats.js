@@ -34,5 +34,5 @@ function battleParticipantWithEffectiveSpeed(participant, room) {
     if (!speedModifier) return participant;
     const speed = battleEffectiveStat(participant.speed, speedModifier);
     const total = battleEffectiveStat(participant.total, speedModifier);
-    return { ...participant, speed, total, speedModifier };
+    return { ...participant, baseSpeed: participant.speed, speed, total, speedModifier };
 }

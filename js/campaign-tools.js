@@ -834,12 +834,14 @@ function renderBattleRoom() {
        const pokemon = participant.ownerUserId === campaignUserKey
            ? db.find(entry => entry.id === participant.pokemonId)
            : null;
-       const speedModifier = participant.speedModifier ? formatBattleStatModifier(participant.speedModifier) : '';
+       const baseSpeed = Number(participant.baseSpeed ?? participant.speed ?? 0);
+       const roll = Number(participant.roll || 0);
+       const modifier = participant.speedModifier;
+       const speedModifier = modifier ? formatBattleStatModifier(modifier) : '';
        const speedHtml = `
-           <span class="battle-card-speed" aria-label="Velocidad total ${Number(participant.total || 0)}; estadística ${Number(participant.speed || 0)} más dado ${Number(participant.roll || 0)}">
+           <span class="battle-card-speed" aria-label="Velocidad total ${Number(participant.total || 0)}; base ${baseSpeed} más dado ${roll}${modifier ? ', modificador ' + speedModifier : ''}">
                <strong>${Number(participant.total || 0)}</strong>
-               <small>${Number(participant.speed || 0)} + ${Number(participant.roll || 0)}</small>
-               ${speedModifier ? `<small>${speedModifier}</small>` : ''}
+               <small>${baseSpeed} + ${roll}${modifier ? ` <b class="battle-speed-${modifier > 0 ? 'bonus' : 'penalty'}">${speedModifier}</b>` : ''}</small>
                ${speedBubbles}
            </span>`;
        const detailsButton = pokemon
