@@ -122,6 +122,22 @@
     gap: 6px;
 }
 
+.battle-order-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.battle-order-heading h3 { margin: 0; }
+
+.battle-acted-marker {
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+}
+
 .battle-actions {
     position: relative;
 }
@@ -223,4 +239,73 @@
         width: 17px;
         height: 17px;
     }
+}
+
+.battle-card-actions,
+.battle-status-dots,
+.battle-status-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+
+.battle-card-actions {
+    justify-content: flex-end;
+    max-width: 90px;
+}
+
+.battle-card-actions:empty {
+    display: none;
+}
+
+.battle-status-open {
+    min-height: 44px;
+}
+
+.battle-status-dots {
+    margin-top: 3px;
+}
+
+.battle-status-dot {
+    display: inline-grid;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    color: #20102d;
+    font: 800 13px/1 system-ui, sans-serif;
+}
+
+.battle-status-dot[data-condition="sleep"] { background: #a7afb9; }
+.battle-status-dot[data-condition="freeze"] { background: #60cafa; }
+.battle-status-dot[data-condition="burn"] { background: #ff6b6b; }
+.battle-status-dot:is([data-condition="poison"], [data-condition="toxic"]) { background: #c889f3; }
+.battle-status-dot[data-condition="paralysis"] { background: #f7d052; }
+
+.battle-status-dialog {
+    max-width: 26rem;
+    overflow: auto;
+    color: #e6eefb;
+    background: #0e1631;
+}
+
+.battle-status-panel {
+    display: grid;
+    gap: 12px;
+    padding: 18px;
+}
+
+.battle-status-panel h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.battle-status-panel .field {
+    display: grid;
+    gap: 6px;
+}
+
+.battle-status-actions {
+    justify-content: flex-end;
 }

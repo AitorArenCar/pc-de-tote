@@ -68,8 +68,9 @@ test('signed speed modifiers change turns and doubling only for the matching Pok
     assert.equal(ordered[1].speed, 22);
     assert.equal(ordered[1].total, 26);
     assert.equal(ctx.battleSpeedDoubles(ordered[0], ordered)[0].id, 'b');
-    assert.equal(ctx.battleCurrentTurnParticipantId(room, ordered), 'b');
-    assert.equal(ctx.battleNextTurnParticipantId(ordered, 'b'), 'a');
+    const turn = ctx.battleTurnState(room, ordered);
+    assert.equal(turn.current.id, 'b');
+    assert.equal(turn.next.id, 'a');
     assert.deepEqual(orderedIds(entrants, { data: {} }), ['b', 'a']);
     assert.deepEqual(orderedIds([{ ...a, pokemonId: 'raichu' }, b], room), ['b', 'a']);
     assert.equal(a.speed, 20);

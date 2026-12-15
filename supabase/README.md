@@ -106,6 +106,22 @@ sala, avanza en el orden de velocidad y vuelve al primero. Solo quien posee el
 Pokémon del turno actual puede avanzar; el Máster puede hacerlo siempre. El
 bloqueo de la fila evita que dos pulsaciones simultáneas avancen dos turnos.
 
+El seguimiento por rondas requiere
+`migrations/20261217_campaign_battle_round_turns.sql` en la base de pruebas.
+La función registra qué participantes ya actuaron y elige al más rápido
+entre quienes aún tienen turno. Cuando todos han actuado, abre la siguiente
+ronda. En una sala anterior a este cambio, el seguimiento empieza en el turno
+vigente porque la sala solo conserva quién tiene el turno actual.
+
+## Estados de combate
+
+Ejecuta `migrations/20261218_campaign_battle_statuses.sql` después de la
+migración de rondas. Solo un jugador del equipo contrario puede aplicar un
+estado. La duración queda en una tabla privada y la sala comparte los iconos
+de los estados activos. Cada contador baja al cerrar el turno del Pokémon
+afectado. Aplicar de nuevo el mismo estado reinicia su duración. Al sustituir
+o retirar al Pokémon, sus estados salen de la sala.
+
 ## Ajustes temporales de estadísticas
 
 La rama que incorpora estos ajustes usa

@@ -33,5 +33,6 @@ function battleParticipantWithEffectiveSpeed(participant, room) {
     const speedModifier = battlePokemonStatModifiers(room, participant.id, participant.pokemonId).spe;
     if (!speedModifier) return participant;
     const speed = battleEffectiveStat(participant.speed, speedModifier);
-    return { ...participant, speed, total: speed + Number(participant.roll || 0), speedModifier };
+    const total = battleEffectiveStat(participant.total, speedModifier);
+    return { ...participant, speed, total, speedModifier };
 }

@@ -599,7 +599,10 @@
             </details>
           </div>
         </div>
-        <h3>Orden de velocidad</h3>
+        <div class="battle-order-heading">
+          <h3>Orden de velocidad</h3>
+          <span id="battleRoundStatus" class="muted small" role="status" hidden></span>
+        </div>
         <div id="battleOrder" class="battle-list" aria-live="polite"></div>
       </section>
       <section id="battleSetupDetails" class="battle-setup" data-battle-view="prepare" hidden>
@@ -637,6 +640,35 @@
       <button id="returnToBattlePreparation" type="button" class="btn btn-primary" data-battle-footer="team">Volver a preparar</button>
     </div>
   </div>
+</dialog>
+
+<dialog id="battleStatusDialog" class="battle-status-dialog" aria-labelledby="battleStatusTitle" data-compact-dialog>
+  <form id="battleStatusForm" class="modal battle-status-panel">
+    <h2 id="battleStatusTitle">Aplicar estado</h2>
+    <div class="field">
+      <label for="battleStatusCondition">Estado</label>
+      <select id="battleStatusCondition" name="condition" required></select>
+    </div>
+    <div class="field">
+      <label for="battleStatusTurns">Turnos del Pokémon afectado</label>
+      <input id="battleStatusTurns" name="turns" type="number" min="1" max="2147483647" step="1" inputmode="numeric" required />
+    </div>
+    <p id="battleStatusError" role="alert" hidden></p>
+    <div class="battle-status-actions">
+      <button id="cancelBattleStatus" type="button" class="btn">Cancelar</button>
+      <button id="applyBattleStatus" type="submit" class="btn btn-primary">Aplicar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="battleStatusNotice" class="battle-status-dialog" aria-labelledby="battleStatusNoticeTitle" data-compact-dialog>
+  <form method="dialog" class="modal battle-status-panel">
+    <h2 id="battleStatusNoticeTitle"></h2>
+    <div id="battleStatusNoticeBody"></div>
+    <div class="battle-status-actions">
+      <button type="submit" class="btn btn-primary" autofocus>Aceptar</button>
+    </div>
+  </form>
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

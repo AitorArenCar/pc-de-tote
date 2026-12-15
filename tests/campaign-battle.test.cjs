@@ -19,7 +19,7 @@ function battleHelpers(db) {
     )
   };
   return vm.runInNewContext(
-    `${source}\n({ battleEligiblePokemon, battleReplacementOptions, battleCurrentTurnParticipantId, battleNextTurnParticipantId, battleCanAdvanceTurn, renumberMasterDuplicates, normalizeBattleParticipants, battleParticipantLabel, battleAssignedSide, battleOrderParticipants, battleSpeedDoubles })`,
+    `${source}\n({ battleEligiblePokemon, battleReplacementOptions, battleTurnState, battleCanAdvanceTurn, renumberMasterDuplicates, normalizeBattleParticipants, battleParticipantLabel, battleAssignedSide, battleOrderParticipants, battleSpeedDoubles })`,
     context
   );
 }
@@ -156,29 +156,60 @@ test('battle order uses total speed and detects double-or-greater speed matchups
   );
 });
 
-test('battle turns follow speed order, retain a valid current turn, and wrap around', () => {
+test('new battles start with the fastest Pokémon and existing battles retain the current turn', () => {
   const participants = [
     { id: 'slow', total: 10 },
     { id: 'fast', total: 30 },
     { id: 'middle', total: 20 }
   ];
-  const {
-    battleOrderParticipants,
-    battleCurrentTurnParticipantId,
-    battleNextTurnParticipantId
-  } = battleHelpers([]);
+  const { battleOrderParticipants, battleTurnState } = battleHelpers([]);
   const ordered = battleOrderParticipants(participants);
 
-  assert.equal(battleCurrentTurnParticipantId({ data: {} }, ordered), 'fast');
-  assert.equal(battleCurrentTurnParticipantId({
-    data: { turnParticipantId: 'middle' }
-  }, ordered), 'middle');
-  assert.equal(battleCurrentTurnParticipantId({
-    data: { turnParticipantId: 'removed' }
-  }, ordered), 'fast');
-  assert.equal(battleNextTurnParticipantId(ordered, 'fast'), 'middle');
-  assert.equal(battleNextTurnParticipantId(ordered, 'slow'), 'fast');
-  assert.equal(battleNextTurnParticipantId([ordered[0]], ordered[0].id), '');
+  const fresh = battleTurnState({ data: {} }, ordered);
+  assert.equal(fresh.round, 1);
+  assert.equal(fresh.sequence, 0);
+  assert.equal(fresh.current.id, 'fast');
+  assert.equal(fresh.next.id, 'middle');
+  assert.equal(battleTurnState({ data: { turnParticipantId: 'middle' } }, ordered).current.id, 'middle');
+  assert.equal(battleTurnState({ data: { turnParticipantId: 'removed' } }, ordered).current.id, 'fast');
+  assert.equal(battleTurnState({ data: {} }, [ordered[0]]).next, undefined);
+});
+
+test('speed changes skip Pokémon that have acted until the next round', () => {
+  const { battleTurnState } = battleHelpers([]);
+  const first = { id: 'first', total: 30 };
+  const boosted = { id: 'boosted', total: 40 };
+  const last = { id: 'last', total: 10 };
+  const reordered = [boosted, first, last];
+  const room = {
+    data: { turnRound: 3, turnSequence: 6, turnParticipantId: 'boosted', actedParticipantIds: ['first'] }
+  };
+  const turn = battleTurnState(room, reordered);
+  assert.equal(turn.current.id, 'boosted');
+  assert.equal(turn.next.id, 'last');
+  assert.equal(turn.round, 3);
+  assert.equal(turn.sequence, 6);
+  assert.deepEqual([...turn.acted], ['first']);
+
+  const end = { data: { ...room.data, turnParticipantId: 'last', actedParticipantIds: ['first', 'boosted'] } };
+  assert.equal(battleTurnState(end, reordered).next.id, 'boosted');
+
+  const twoLeft = battleTurnState(room, [boosted, first]);
+  assert.equal(twoLeft.current.id, 'boosted');
+  assert.equal(twoLeft.next.id, 'boosted');
+});
+
+test('removing the current Pokémon selects an unacted one or opens the next round', () => {
+  const { battleTurnState } = battleHelpers([]);
+  const ordered = [{ id: 'fast', total: 30 }, { id: 'slow', total: 10 }];
+  const room = { data: { turnRound: 2, turnParticipantId: 'removed', actedParticipantIds: ['fast'] } };
+  assert.equal(battleTurnState(room, ordered).current.id, 'slow');
+  room.data.actedParticipantIds.push('slow');
+  const restarted = battleTurnState(room, ordered);
+  assert.equal(restarted.round, 3);
+  assert.equal(restarted.current.id, 'fast');
+  assert.equal(restarted.next.id, 'slow');
+  assert.equal(restarted.acted.size, 0);
 });
 
 test('only the current Pokémon owner or the Master can advance a turn', () => {

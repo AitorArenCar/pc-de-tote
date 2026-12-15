@@ -73,7 +73,7 @@ function setupMobileNavigation() {
     }
 
     const observer = new MutationObserver(syncNavigation);
-    for (const dialog of document.querySelectorAll('dialog')) {
+    for (const dialog of document.querySelectorAll('dialog:not([data-compact-dialog])')) {
         observer.observe(dialog, { attributes: true, attributeFilter: ['open'] });
     }
     media.addEventListener('change', () => syncNavigation());

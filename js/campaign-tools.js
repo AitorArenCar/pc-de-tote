@@ -534,6 +534,40 @@ function battleAssignedSide(room, userId) {
     return room?.host_user_id === userId ? 'master' : 'policia';
 }
 
+const BATTLE_STATUS_LABELS = {
+    sleep: 'Dormido',
+    freeze: 'Congelado',
+    burn: 'Quemado',
+    poison: 'Envenenado',
+    toxic: 'Gravemente envenenado',
+    paralysis: 'Paralizado'
+};
+
+function battleStatusNames(conditions) {
+    return conditions.filter(condition => Object.hasOwn(BATTLE_STATUS_LABELS, condition))
+        .map(condition => BATTLE_STATUS_LABELS[condition]);
+}
+
+function renderBattleStatusNotice(participant, ongoing, cured) {
+    const ongoingNames = battleStatusNames(ongoing);
+    const curedNames = battleStatusNames(cured);
+    if (!ongoingNames.length && !curedNames.length) return;
+    const name = battleParticipantLabel(participant).primary;
+    const notice = battleElement('battleStatusNotice');
+    battleElement('battleStatusNoticeTitle').textContent = curedNames.length
+        ? `${name} se ha curado`
+        : `${name} sigue bajo estos estados`;
+    const messages = [];
+    if (curedNames.length) messages.push(`Estados curados: ${curedNames.join(', ')}.`);
+    if (ongoingNames.length) messages.push(`Estados que siguen activos: ${ongoingNames.join(', ')}.`);
+    battleElement('battleStatusNoticeBody').replaceChildren(...messages.map(message => {
+        const paragraph = document.createElement('p');
+        paragraph.textContent = message;
+        return paragraph;
+    }));
+    notice.showModal();
+}
+
 function battleOwnedParticipant(roomId, participantId, pokemonId) {
     if (activeBattleRoom?.id !== roomId) return null;
     return campaignState?.battle?.participants.find(participant =>
@@ -564,17 +598,23 @@ function battleOrderParticipants(participants, room) {
     );
 }
 
-function battleCurrentTurnParticipantId(room, orderedParticipants) {
-    const currentId = room?.data?.turnParticipantId;
-    return orderedParticipants.some(participant => participant.id === currentId)
-        ? currentId
-        : orderedParticipants[0]?.id || '';
-}
-
-function battleNextTurnParticipantId(orderedParticipants, currentId) {
-    if (orderedParticipants.length < 2) return '';
-    const currentIndex = orderedParticipants.findIndex(participant => participant.id === currentId);
-    return orderedParticipants[(currentIndex < 0 ? 0 : currentIndex + 1) % orderedParticipants.length].id;
+function battleTurnState(room, orderedParticipants) {
+    const data = room?.data || {};
+    const completed = new Set(Array.isArray(data.actedParticipantIds) ? data.actedParticipantIds : []);
+    const pending = orderedParticipants.filter(participant => !completed.has(participant.id));
+    const startNewRound = orderedParticipants.length > 0 && !pending.length;
+    const available = startNewRound ? orderedParticipants : pending;
+    const current = pending.find(participant => participant.id === data.turnParticipantId) || available[0];
+    const next = available.find(participant => participant.id !== current?.id) || orderedParticipants[0];
+    const round = Number(data.turnRound);
+    const sequence = Number(data.turnSequence);
+    return {
+        round: (Number.isSafeInteger(round) && round > 0 ? round : 1) + Number(startNewRound),
+        sequence: Number.isSafeInteger(sequence) && sequence >= 0 ? sequence : 0,
+        acted: startNewRound ? new Set() : completed,
+        current,
+        next: orderedParticipants.length > 1 ? next : undefined
+    };
 }
 
 function battleCanAdvanceTurn(room, userId, currentParticipant) {
@@ -700,6 +740,12 @@ async function refreshCampaignBattleRooms() {
     return rooms;
 }
 
+async function refreshCurrentBattleRoom() {
+    const rooms = await refreshCampaignBattleRooms();
+    const current = rooms.find(room => room.id === activeBattleRoom?.id);
+    if (current) applyBattleRoomUpdate(current);
+}
+
 function renderBattleConnection() {
     const status = battleElement('battleRoomStatus');
     if (!status || !activeBattleRoom) return;
@@ -733,12 +779,16 @@ function renderBattleRoom() {
    const list = document.getElementById('battleOrder');
    if (!list) return;
    const ordered = battleOrderParticipants(participants, activeBattleRoom);
-   const currentTurnId = battleCurrentTurnParticipantId(activeBattleRoom, ordered);
-   const currentTurnParticipant = ordered.find(participant => participant.id === currentTurnId);
+   const turn = battleTurnState(activeBattleRoom, ordered);
+   const roundStatus = battleElement('battleRoundStatus');
+   if (roundStatus) {
+       roundStatus.hidden = !ordered.length;
+       roundStatus.textContent = `Ronda ${turn.round}`;
+   }
    const nextTurnButton = document.getElementById('nextBattleTurn');
    if (nextTurnButton) {
-       const canAdvance = battleCanAdvanceTurn(activeBattleRoom, campaignUserKey, currentTurnParticipant);
-       const available = ordered.length > 1 && canAdvance;
+       const canAdvance = battleCanAdvanceTurn(activeBattleRoom, campaignUserKey, turn.current);
+       const available = !!turn.next && canAdvance;
        nextTurnButton.hidden = !available;
        nextTurnButton.disabled = !available || battleTasks.has('turn');
        nextTurnButton.title = ordered.length < 2
@@ -749,9 +799,22 @@ function renderBattleRoom() {
        const side = participant.side === 'policia' ? 'policia' : 'master';
        const label = battleParticipantLabel({ ...participant, side });
        const displayName = label.primary;
+       const canApplyStatus = participant.ownerUserId !== campaignUserKey && side !== assignedSide;
+       const statuses = activeBattleRoom.data?.participantStatuses?.[participant.id];
+       const conditions = Array.isArray(statuses)
+           ? statuses.filter(condition => Object.hasOwn(BATTLE_STATUS_LABELS, condition))
+           : [];
+       const statusIcons = conditions.length ? `
+           <span class="battle-status-dots">${conditions.map(condition => `
+               <span class="battle-status-dot" data-condition="${condition}" role="img"
+                   title="${BATTLE_STATUS_LABELS[condition]}" aria-label="${BATTLE_STATUS_LABELS[condition]}">${condition === 'toxic' ? '×' : ''}</span>
+           `).join('')}</span>` : '';
+       const detailsLabel = [`Ver ficha de ${displayName}`, ...battleStatusNames(conditions)].join('. ');
        const sideLabel = side === 'policia' ? 'Policía' : 'Máster';
        const isFirst = index === 0;
-       const isCurrentTurn = participant.id === currentTurnId;
+       const isCurrentTurn = participant.id === turn.current?.id;
+       const turnMarker = isCurrentTurn ? '<span class="battle-turn-marker">Turno actual</span>'
+           : turn.acted.has(participant.id) ? '<span class="battle-acted-marker">Ya actuó</span>' : '';
        const image = participant.sprite
            ? `<img src="${escapeCampaignHtml(participant.sprite)}" alt="" loading="lazy" />`
            : '<span class="battle-no-icon" aria-hidden="true">?</span>';
@@ -780,13 +843,14 @@ function renderBattleRoom() {
                ${speedBubbles}
            </span>`;
        const detailsButton = pokemon
-           ? `<button type="button" class="battle-card-open" data-id="${escapeCampaignHtml(participant.id)}" aria-label="Ver ficha de ${escapeCampaignHtml(displayName)}">
+           ? `<button type="button" class="battle-card-open" data-id="${escapeCampaignHtml(participant.id)}" aria-label="${escapeCampaignHtml(detailsLabel)}">
                ${image}
                <span class="battle-card-name">
                    <span class="battle-side-label${isFirst ? ' battle-first-marker' : ''}">${isFirst ? '1.º · ' : ''}${sideLabel}</span>
-                   ${isCurrentTurn ? '<span class="battle-turn-marker">Turno actual</span>' : ''}
+                   ${turnMarker}
                    <strong>${escapeCampaignHtml(label.primary)}</strong>
                    ${label.secondary ? `<small>${escapeCampaignHtml(label.secondary)}</small>` : ''}
+                   ${statusIcons}
                </span>
                ${speedHtml}
            </button>`
@@ -794,16 +858,20 @@ function renderBattleRoom() {
                ${image}
                <span class="battle-card-name">
                    <span class="battle-side-label${isFirst ? ' battle-first-marker' : ''}">${isFirst ? '1.º · ' : ''}${sideLabel}</span>
-                   ${isCurrentTurn ? '<span class="battle-turn-marker">Turno actual</span>' : ''}
+                   ${turnMarker}
                    <strong>${escapeCampaignHtml(label.primary)}</strong>
                    ${label.secondary ? `<small>${escapeCampaignHtml(label.secondary)}</small>` : ''}
+                   ${statusIcons}
                </span>
                ${speedHtml}
            </div>`;
        return `
            <article class="battle-card ${side}${isFirst ? ' is-first' : ''}${isCurrentTurn ? ' is-current-turn' : ''}" data-id="${escapeCampaignHtml(participant.id)}">
                ${detailsButton}
-               ${isMaster || participant.ownerUserId === campaignUserKey ? `<button type="button" class="battle-remove" data-id="${escapeCampaignHtml(participant.id)}" aria-label="Quitar ${escapeCampaignHtml(displayName)}"${battleTasks.has(`remove:${participant.id}`) ? ' disabled' : ''}>×</button>` : ''}
+               <div class="battle-card-actions">
+                   ${canApplyStatus ? `<button type="button" class="btn battle-status-open" data-id="${escapeCampaignHtml(participant.id)}" aria-label="Aplicar estado a ${escapeCampaignHtml(displayName)}">Estado</button>` : ''}
+                   ${isMaster || participant.ownerUserId === campaignUserKey ? `<button type="button" class="battle-remove" data-id="${escapeCampaignHtml(participant.id)}" aria-label="Quitar ${escapeCampaignHtml(displayName)}"${battleTasks.has(`remove:${participant.id}`) ? ' disabled' : ''}>×</button>` : ''}
+               </div>
            </article>
        `;
    }).join('') : '<p class="muted">Añade Pokémon para crear el orden de velocidad.</p>';
@@ -1015,9 +1083,7 @@ async function startCampaignBattleSubscription() {
     if (!stillOpen()) return;
     battleConnection = 'En directo';
     renderBattleConnection();
-    const rooms = await refreshCampaignBattleRooms();
-    const current = rooms.find(room => room.id === activeBattleRoom?.id);
-    if (current) applyBattleRoomUpdate(current);
+    await refreshCurrentBattleRoom();
 }
 
 async function createSharedBattle() {
@@ -1196,6 +1262,45 @@ function backInBattle() {
 function setupBattleForm() {
     const dialog = battleElement('battleDialog');
     if (!dialog) return;
+    const statusDialog = battleElement('battleStatusDialog');
+    const statusForm = battleElement('battleStatusForm');
+    const statusError = battleElement('battleStatusError');
+    const applyStatus = battleElement('applyBattleStatus');
+    const conditions = battleElement('battleStatusCondition');
+    conditions.replaceChildren(...Object.entries(BATTLE_STATUS_LABELS)
+        .map(([value, name]) => new Option(name, value)));
+    battleElement('cancelBattleStatus').addEventListener('click', () => statusDialog.close());
+    let statusTarget;
+    battleElement('battleOrder').addEventListener('click', event => {
+        const button = event.target.closest('.battle-status-open');
+        const participant = button && campaignState?.battle?.participants.find(entry => entry.id === button.dataset.id);
+        if (!participant || !activeBattleRoom || applyStatus.disabled) return;
+        statusTarget = { roomId: activeBattleRoom.id, id: participant.id, pokemonId: participant.pokemonId };
+        statusForm.reset();
+        statusError.hidden = true;
+        battleElement('battleStatusTitle').textContent = `Aplicar estado a ${battleParticipantLabel(participant).primary}`;
+        statusDialog.showModal();
+    });
+    statusForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!statusTarget || applyStatus.disabled) return;
+        const { roomId, id, pokemonId } = statusTarget;
+        const formData = new FormData(statusForm);
+        applyStatus.disabled = true;
+        statusError.hidden = true;
+        try {
+            const room = await window.Supa.setCampaignBattleStatus(
+                roomId, id, pokemonId, formData.get('condition'), Number(formData.get('turns'))
+            );
+            applyBattleRoomUpdate(room);
+            statusDialog.close();
+        } catch (error) {
+            statusError.textContent = `No se pudo aplicar el estado. ${error.message}`;
+            statusError.hidden = false;
+        } finally {
+            applyStatus.disabled = false;
+        }
+    });
     dialog.addEventListener('cancel', event => {
         event.preventDefault();
         backInBattle();
@@ -1240,19 +1345,31 @@ function setupBattleForm() {
         if (battleTasks.has('turn')) return;
         const button = event.currentTarget;
         const room = activeBattleRoom;
+        if (!room) return;
         const ordered = battleOrderParticipants(campaignState?.battle?.participants || [], room);
-        const currentId = battleCurrentTurnParticipantId(room, ordered);
-        const nextId = battleNextTurnParticipantId(ordered, currentId);
-        const current = ordered.find(participant => participant.id === currentId);
-        if (!room || !nextId || !battleCanAdvanceTurn(room, campaignUserKey, current)) return;
+        const { current, next, sequence } = battleTurnState(room, ordered);
+        if (!next || !battleCanAdvanceTurn(room, campaignUserKey, current)) return;
         battleTasks.add('turn');
         button.disabled = true;
         try {
-            const updatedRoom = await window.Supa.nextCampaignBattleTurn(room.id, currentId, nextId);
-            applyBattleRoomUpdate(updatedRoom);
+            const result = await window.Supa.nextCampaignBattleTurn(room.id, current.id, next.id, sequence);
+            applyBattleRoomUpdate(result.room);
+            if (dialog.open && activeBattleRoom?.id === room.id) {
+                renderBattleStatusNotice(current, result.ongoing, result.cured);
+            }
         } catch (error) {
-            console.error('Error avanzando el turno de batalla', error);
-            toast(`No se pudo avanzar el turno. ${error.message}`, 'error');
+            if (error?.code === '40001') {
+                try {
+                    await refreshCurrentBattleRoom();
+                    toast('El turno ya había cambiado.', 'info');
+                } catch (refreshError) {
+                    console.error('Error actualizando el turno de batalla', refreshError);
+                    toast('No se pudo actualizar el turno.', 'error');
+                }
+            } else {
+                console.error('Error avanzando el turno de batalla', error);
+                toast(`No se pudo avanzar el turno. ${error.message}`, 'error');
+            }
         } finally {
             battleTasks.delete('turn');
             renderBattleRoom();

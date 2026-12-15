@@ -442,14 +442,38 @@ async function getUser() {
     return Array.isArray(data) ? data[0] : data;
   }
 
-  async function nextCampaignBattleTurn(battleId, currentParticipantId, nextParticipantId) {
+  async function nextCampaignBattleTurn(battleId, currentParticipantId, nextParticipantId, expectedSequence) {
     const user = await getUser();
     if (!user) throw new Error('Debes iniciar sesión');
-    const { data, error } = await sb.rpc('campaign_battle_next_turn', {
+    const args = {
       p_battle_id: battleId,
       p_expected_turn_id: currentParticipantId,
-      p_next_turn_id: nextParticipantId
+      p_next_turn_id: nextParticipantId,
+      p_expected_sequence: expectedSequence
+    };
+    const { data, error } = await sb.rpc('campaign_battle_advance_turn_with_statuses', args);
+    if (!error) return data;
+    if (error.code !== 'PGRST202' && error.code !== '42883') throw error;
+
+    const previous = await sb.rpc('campaign_battle_advance_round_turn', args);
+    if (previous.error?.code === 'PGRST202' || previous.error?.code === '42883') {
+      throw new Error('Este servidor todavía no tiene activado el seguimiento de rondas.');
+    }
+    if (previous.error) throw previous.error;
+    return { room: Array.isArray(previous.data) ? previous.data[0] : previous.data, ongoing: [], cured: [] };
+  }
+
+  async function setCampaignBattleStatus(battleId, participantId, pokemonId, condition, turns) {
+    const { data, error } = await sb.rpc('campaign_battle_set_status', {
+      p_battle_id: battleId,
+      p_participant_id: participantId,
+      p_pokemon_id: pokemonId,
+      p_condition: condition,
+      p_turns: turns
     });
+    if (error?.code === 'PGRST202' || error?.code === '42883') {
+      throw new Error('Este servidor todavía no tiene activados los estados de combate.');
+    }
     if (error) throw error;
     return Array.isArray(data) ? data[0] : data;
   }
@@ -539,7 +563,7 @@ async function getUser() {
     createBoxBackup, listBoxBackups, subscribeBoxChanges,
     listCampaignBattles, createCampaignBattle, setCampaignBattleTeams,
     addCampaignBattleParticipant, removeCampaignBattleParticipant, replaceCampaignBattleParticipant,
-    nextCampaignBattleTurn, setCampaignBattleStatStage, closeCampaignBattle, subscribeCampaignBattles,
+    nextCampaignBattleTurn, setCampaignBattleStatus, setCampaignBattleStatStage, closeCampaignBattle, subscribeCampaignBattles,
     listUsers, createTrade, getPendingTrades, getUserTrades, acceptBoxTrade, rejectTrade,
     getTradeById, subscribeTrades
   };
