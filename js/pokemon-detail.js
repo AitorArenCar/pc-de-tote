@@ -223,7 +223,14 @@ async function showDetails(p, options = {}) {
           <div class="pokemon-stats-heading">
             <h3>Estadísticas</h3>
             <button type="button" class="btn pokemon-stats-toggle" aria-pressed="false"
-                aria-controls="pokemonStatsList pokemonStatsRadar">Vista gráfica</button>
+                aria-label="Vista gráfica" title="Vista gráfica" aria-controls="pokemonStatsList pokemonStatsRadar">
+              <svg class="stats-toggle-radar" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2.5 20.25 7.25v9.5L12 21.5l-8.25-4.75v-9.5Z M12 6l5 3.5-2 4.5-3 3-5-2 2-5Z"/>
+              </svg>
+              <svg class="stats-toggle-list" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>
+              </svg>
+            </button>
           </div>
           <div id="pokemonStatsList" class="pokemon-section-body detail-stats${hasModifiers ? ' detail-battle-stats' : ''}">${rows}</div>
           <div id="pokemonStatsRadar" class="pokemon-section-body pokemon-stats-radar" hidden></div>
@@ -548,6 +555,7 @@ function setupPokemonStatsView(section, readStats) {
         radar.hidden = !showRadar;
         list.hidden = showRadar;
         toggle.setAttribute('aria-pressed', String(showRadar));
+        toggle.title = showRadar ? 'Vista de lista' : 'Vista gráfica';
         refreshRadar();
     });
 

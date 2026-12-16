@@ -599,8 +599,26 @@
 }
 
 .pokemon-stats-toggle {
+    display: grid;
+    place-items: center;
+    width: 44px;
     min-height: 44px;
-    font-size: 13px;
+    padding: 0;
+}
+
+.pokemon-stats-toggle svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.pokemon-stats-toggle[aria-pressed="false"] .stats-toggle-list,
+.pokemon-stats-toggle[aria-pressed="true"] .stats-toggle-radar {
+    display: none;
 }
 
 .pokemon-stats-toggle[aria-pressed="true"] {
