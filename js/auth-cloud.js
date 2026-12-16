@@ -65,6 +65,7 @@ function setupAuthUI() {
 
 function setupAuthDialogUI() {
     const $authDialog = document.getElementById('authDialog');
+    const $authForm = document.getElementById('authForm');
     const $authEmail = document.getElementById('authEmail');
     const $authPass = document.getElementById('authPass');
     const $authIn = document.getElementById('authSignin');
@@ -73,16 +74,28 @@ function setupAuthDialogUI() {
 
     $authClose?.addEventListener('click', () => $authDialog.close());
 
-    $authIn?.addEventListener('click', async () => {
+    $authForm?.addEventListener('submit', async event => {
+        event.preventDefault();
+        if ($authIn.disabled) return;
+        $authIn.disabled = $authUp.disabled = true;
+        const email = $authEmail.value;
         try {
-            await window.Supa.signIn($authEmail.value, $authPass.value);
-            __cloudEmail = $authEmail.value || '';
+            await window.Supa.signIn(email, $authPass.value);
+        } catch (error) {
+            alert(error.message);
+            return;
+        } finally {
+            $authIn.disabled = $authUp.disabled = false;
+        }
+
+        __cloudEmail = email;
+        $authDialog.close();
+        toast('Sesión iniciada', 'info');
+        try {
             await initializeCloudSyncAfterRestore();
             updateCloudStatus();
-            $authDialog.close();
-            toast('Sesión iniciada', 'info');
-        } catch (e) {
-            alert(e.message);
+        } catch (error) {
+            toast(`Error al sincronizar: ${error.message}`, 'error');
         }
     });
 

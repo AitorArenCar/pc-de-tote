@@ -349,27 +349,27 @@
 
     <!-- Diálogo: iniciar sesión -->
 <dialog id="authDialog" aria-labelledby="authTitle">
-  <div class="modal">
+  <form id="authForm" class="modal">
     <header>
       <h2 id="authTitle">Iniciar sesión</h2>
       <div class="spacer"></div>
-      <button id="closeAuth" class="btn" style="padding:6px 10px">Cerrar</button>
+      <button type="button" id="closeAuth" class="btn" style="padding:6px 10px">Cerrar</button>
     </header>
     <div class="content">
       <div class="field">
         <label for="authEmail">Email</label>
-        <input id="authEmail" type="email" autocomplete="email" placeholder="tucorreo@ejemplo.com" />
+        <input id="authEmail" type="email" autocomplete="email" required placeholder="tucorreo@ejemplo.com" />
       </div>
       <div class="field">
         <label for="authPass">Contraseña</label>
-        <input id="authPass" type="password" autocomplete="current-password" placeholder="••••••••" />
+        <input id="authPass" type="password" autocomplete="current-password" required placeholder="••••••••" />
       </div>
       <div class="row" style="justify-content:flex-end;margin-top:14px;gap:8px">
-        <button id="authSignup" class="btn">Registrarse</button>
-        <button id="authSignin" class="btn btn-primary">Entrar</button>
+        <button type="button" id="authSignup" class="btn">Registrarse</button>
+        <button type="submit" id="authSignin" class="btn btn-primary">Entrar</button>
       </div>
     </div>
-  </div>
+  </form>
 </dialog>
 
 
