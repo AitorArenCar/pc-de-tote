@@ -220,8 +220,13 @@ async function showDetails(p, options = {}) {
     panels.innerHTML = `
     <section id="pokemonSummaryPanel" class="pokemon-summary-sections" role="tabpanel" aria-labelledby="pokemonSummaryTab">
         <section class="pokemon-section pokemon-summary-block pokemon-stats-block">
-          <h3>Estadísticas</h3>
-          <div class="pokemon-section-body detail-stats${hasModifiers ? ' detail-battle-stats' : ''}">${rows}</div>
+          <div class="pokemon-stats-heading">
+            <h3>Estadísticas</h3>
+            <button type="button" class="btn pokemon-stats-toggle" aria-pressed="false"
+                aria-controls="pokemonStatsList pokemonStatsRadar">Vista gráfica</button>
+          </div>
+          <div id="pokemonStatsList" class="pokemon-section-body detail-stats${hasModifiers ? ' detail-battle-stats' : ''}">${rows}</div>
+          <div id="pokemonStatsRadar" class="pokemon-section-body pokemon-stats-radar" hidden></div>
           ${canAdjustModifiers && hasModifiers ? '<p class="small battle-stat-error" role="status" hidden></p>' : ''}
         </section>
         <section class="pokemon-section pokemon-summary-block">
@@ -283,8 +288,14 @@ async function showDetails(p, options = {}) {
     setupPokemonLinks(p, $detailContent, options);
     setupBattleDetailControls(p, battle);
     const refreshDamage = setupPokemonDetailTabs($detailContent, panels, p, readModifiers);
+    const statsSection = panels.querySelector('.pokemon-stats-block');
+    const refreshRadar = setupPokemonStatsView(statsSection,
+        () => hasModifiers ? battleEffectivePokemon(p, readModifiers()).stats : p.stats);
     if (hasModifiers) {
-        setupBattleDetailStats(p, panels.querySelector('.pokemon-stats-block'), battle, readModifiers, refreshDamage);
+        setupBattleDetailStats(p, statsSection, battle, readModifiers, () => {
+            refreshRadar();
+            refreshDamage();
+        });
     }
     if (p.teraType && Object.hasOwn(TYPE_META, p.teraType)) {
         const label = document.createElement('label');
@@ -421,19 +432,7 @@ async function showDetails(p, options = {}) {
     deleteButton.onclick = () => {
         if (removePokemonEntry(p)) $detailDialog.close();
     };
-    document.getElementById('duplicateDetail').onclick = () => {
-        const copy = JSON.parse(JSON.stringify(p));
-        copy.id = uuid();
-        delete copy.linkGroupId;
-        copy.inTeam = false;
-        copy.teraActive = false;
-        copy.nickname = (p.nickname || cap(p.name)) + ' (copia)';
-        copy.heldItem = p.heldItem ? window.Bag?.equipDiff?.(null, p.heldItem.id) || null : null;
-        db.push(copy);
-        setDirty(true);
-        render();
-        startEdit(copy);
-    };
+    document.getElementById('duplicateDetail').onclick = () => duplicatePokemonEntry(p);
 
     redrawHpUI();
     if (!$detailDialog.open) $detailDialog.showModal();
@@ -441,6 +440,20 @@ async function showDetails(p, options = {}) {
 
 function measurementLabel(value, unit) {
     return Number(value) > 0 ? `${(value / 10).toFixed(1)} ${unit}` : '—';
+}
+
+function duplicatePokemonEntry(p) {
+    const copy = JSON.parse(JSON.stringify(p));
+    copy.id = uuid();
+    delete copy.linkGroupId;
+    copy.inTeam = false;
+    copy.teraActive = false;
+    copy.nickname = (p.nickname || cap(p.name)) + ' (copia)';
+    copy.heldItem = p.heldItem ? window.Bag?.equipDiff?.(null, p.heldItem.id) || null : null;
+    db.push(copy);
+    setDirty(true);
+    render();
+    startEdit(copy);
 }
 
 function removePokemonEntry(p) {
@@ -479,6 +492,66 @@ function setupPokemonDescription(root, selector, loadHtml) {
             loading = false;
         }
     };
+}
+
+function renderPokemonStatsRadar(stats) {
+    const ids = statOrder();
+    const values = ids.map(id => Math.max(0, Number(stats?.[id]) || 0));
+    const max = Math.max(1, ...values);
+    const centerX = 180;
+    const centerY = 126;
+    const radius = 79;
+
+    function point(index, distance) {
+        const angle = index * Math.PI / 3 - Math.PI / 2;
+        return [centerX + Math.cos(angle) * distance, centerY + Math.sin(angle) * distance]
+            .map(coordinate => coordinate.toFixed(2));
+    }
+
+    const grid = [0.25, 0.5, 0.75, 1].map(fraction =>
+        `<polygon points="${ids.map((_, index) => point(index, radius * fraction).join(',')).join(' ')}"/>`).join('');
+    const axes = ids.map((_, index) => {
+        const [x, y] = point(index, radius);
+        return `<line x1="${centerX}" y1="${centerY}" x2="${x}" y2="${y}"/>`;
+    }).join('');
+    const points = values.map((value, index) => point(index, radius * value / max));
+    const markers = points.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3"/>`).join('');
+    const labels = ids.map((id, index) => {
+        const [x, y] = point(index, radius + 24);
+        return `<text x="${x}" y="${Number(y) - 4}" text-anchor="middle">${statLabel(id)}
+            <tspan x="${x}" dy="16">${values[index]}</tspan></text>`;
+    }).join('');
+    const summary = ids.map((id, index) => `${statLabel(id)} ${values[index]}`).join(', ');
+
+    return `<svg viewBox="0 0 360 262" role="img"
+        aria-label="${escapeHtml(summary)}. Escala de 0 a ${max}.">
+        <g class="stats-radar-grid">${grid}${axes}</g>
+        <g class="stats-radar-values">
+            <polygon points="${points.map(point => point.join(',')).join(' ')}"/>
+            ${markers}
+        </g>
+        <g class="stats-radar-labels">${labels}</g>
+    </svg>`;
+}
+
+function setupPokemonStatsView(section, readStats) {
+    const toggle = section.querySelector('.pokemon-stats-toggle');
+    const list = section.querySelector('#pokemonStatsList');
+    const radar = section.querySelector('#pokemonStatsRadar');
+
+    function refreshRadar() {
+        if (!radar.hidden) radar.innerHTML = renderPokemonStatsRadar(readStats());
+    }
+
+    toggle.addEventListener('click', () => {
+        const showRadar = radar.hidden;
+        radar.hidden = !showRadar;
+        list.hidden = showRadar;
+        toggle.setAttribute('aria-pressed', String(showRadar));
+        refreshRadar();
+    });
+
+    return refreshRadar;
 }
 
 function setupBattleDetailStats(p, section, battle, readModifiers, refreshDamage) {

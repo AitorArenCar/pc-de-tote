@@ -198,14 +198,14 @@
     color: #e6eefb;
 }
 
-:is(#teamDialog, #authDialog, #cardActionsDialog) .modal {
+:is(#teamDialog, #authDialog) .modal {
     display: flex;
     flex-direction: column;
     max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
     box-sizing: border-box;
 }
 
-:is(#teamDialog, #authDialog, #cardActionsDialog) .content {
+:is(#teamDialog, #authDialog) .content {
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;

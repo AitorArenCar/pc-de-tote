@@ -102,3 +102,41 @@ async function restore() {
         updateBoxSwitchUI?.();
     } catch { }
 }
+
+async function movePokemonEntry(id, sourceBoxId, destination) {
+    const cloud = destination.cloudId;
+    const key = getScopedStorageKey(LS_DB, destination.id);
+    const row = cloud ? await window.Supa.loadBox(cloud) : null;
+    if (cloud && !row) throw new Error('La caja de destino ya no está disponible.');
+    const data = row?.data || {};
+    const entries = cloud ? (data.entries ?? []) : JSON.parse(localStorage.getItem(key) ?? '[]');
+    if (!Array.isArray(entries)) throw new Error('No se pudo leer la caja de destino.');
+
+    const pokemon = db.find(entry => entry.id === id);
+    if (!pokemon || currentBoxId !== sourceBoxId) {
+        throw new Error('El Pokémon ya no está en la caja activa.');
+    }
+    const moved = { ...pokemon, inTeam: false, teraActive: false };
+    delete moved.linkGroupId;
+    // Keep retries idempotent if the destination write succeeded before the source was saved.
+    const nextEntries = [...entries.filter(entry => entry.id !== id), moved];
+    if (cloud) {
+        const revision = Number(data.revision || 0);
+        await window.Supa.saveBox({
+            ...data,
+            entries: nextEntries,
+            revision: revision + 1,
+            deviceId: __deviceId,
+            updatedAt: new Date().toISOString()
+        }, row.name || destination.name, cloud, revision);
+    } else {
+        localStorage.setItem(key, JSON.stringify(nextEntries));
+    }
+
+    if (currentBoxId !== sourceBoxId) {
+        throw new Error('La caja activa cambió. Vuelve a la caja de origen para completar el movimiento.');
+    }
+    db = db.filter(entry => entry.id !== id);
+    setDirty(true);
+    render();
+}

@@ -198,14 +198,26 @@
         <div id="grid" class="grid"></div>
     </main>
 
-    <dialog id="cardActionsDialog" aria-labelledby="cardActionsTitle">
-        <div class="modal">
-            <header><h2 id="cardActionsTitle"></h2><button class="btn" type="button" data-card-action="close" autofocus>Cerrar</button></header>
+    <div id="cardActionsPopover" popover role="group" aria-label="Acciones de Pokémon">
+        <button class="menu-item" type="button" data-card-action="edit" autofocus>Editar info</button>
+        <button class="menu-item" type="button" data-card-action="duplicate">Duplicar</button>
+        <button class="menu-item" type="button" data-card-action="move">Mover de caja</button>
+        <button class="menu-item danger" type="button" data-card-action="delete">Eliminar Pokémon</button>
+    </div>
+
+    <dialog id="movePokemonDialog" aria-labelledby="movePokemonTitle">
+        <form class="modal">
+            <header><h2 id="movePokemonTitle">Mover de caja</h2></header>
             <div class="content">
-                <button class="btn" type="button" data-card-action="number">Editar número personal</button>
-                <button class="btn danger" type="button" data-card-action="delete">Eliminar Pokémon</button>
+                <label for="movePokemonBox">Caja de destino</label>
+                <select id="movePokemonBox" required></select>
+                <p id="movePokemonStatus" role="status" hidden></p>
             </div>
-        </div>
+            <footer>
+                <button class="btn" type="button" id="cancelMovePokemon">Cancelar</button>
+                <button class="btn btn-primary" type="submit">Mover</button>
+            </footer>
+        </form>
     </dialog>
 
     <!-- Diálogo: añadir Pokémon -->

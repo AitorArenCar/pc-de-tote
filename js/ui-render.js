@@ -201,16 +201,57 @@ function setupPokemonCollection() {
         filters.querySelector('summary').focus();
     });
 
-    const actions = document.getElementById('cardActionsDialog');
+    const actions = document.getElementById('cardActionsPopover');
     actions.addEventListener('click', event => {
         const action = event.target.closest('[data-card-action]')?.dataset.cardAction;
         if (!action) return;
         const pokemon = db.find(p => p.id === cardActionsId);
-        actions.close();
+        actions.hidePopover();
         if (!pokemon) return;
-        if (action === 'number') editPersonalNumber(pokemon);
+        if (action === 'edit') startEdit(pokemon);
+        if (action === 'duplicate') duplicatePokemonEntry(pokemon);
+        if (action === 'move') openMovePokemonDialog(pokemon);
         if (action === 'delete') removePokemonEntry(pokemon);
     });
+}
+
+function openMovePokemonDialog(pokemon) {
+    const sourceBox = getActiveBoxRecord();
+    const destinations = getVisibleBoxCatalog().filter(box =>
+        box.id !== sourceBox.id && (__isLoggedIn || !box.cloudId));
+    const dialog = document.getElementById('movePokemonDialog');
+    const select = document.getElementById('movePokemonBox');
+    const status = document.getElementById('movePokemonStatus');
+    const form = dialog.querySelector('form');
+    const submit = form.querySelector('[type="submit"]');
+    const cancel = document.getElementById('cancelMovePokemon');
+    select.replaceChildren(...destinations.map(box => new Option(box.name, box.id)));
+    select.disabled = submit.disabled = !destinations.length;
+    status.textContent = 'No hay otra caja disponible.';
+    status.hidden = destinations.length > 0;
+    cancel.onclick = () => dialog.close();
+    dialog.oncancel = event => {
+        if (cancel.disabled) event.preventDefault();
+    };
+    form.onsubmit = async event => {
+        event.preventDefault();
+        const destination = destinations.find(box => box.id === select.value);
+        if (submit.disabled || !destination) return;
+
+        select.disabled = submit.disabled = cancel.disabled = true;
+        status.hidden = false;
+        status.textContent = 'Moviendo Pokémon…';
+        try {
+            await movePokemonEntry(pokemon.id, sourceBox.id, destination);
+            dialog.close();
+            toast(`Pokémon movido a ${destination.name}`, 'success');
+        } catch (error) {
+            status.textContent = error.message || 'No se pudo mover el Pokémon.';
+        } finally {
+            select.disabled = submit.disabled = cancel.disabled = false;
+        }
+    };
+    dialog.showModal();
 }
 
 function normalizeCollectionSearch(value) {
@@ -299,12 +340,18 @@ function renderPokemonCard(p) {
     more.textContent = '⋯';
     more.title = 'Acciones de Pokémon';
     more.setAttribute('aria-label', `Acciones de ${displayName}`);
-    more.setAttribute('aria-haspopup', 'dialog');
+    more.setAttribute('popovertarget', 'cardActionsPopover');
     more.addEventListener('click', event => {
         event.stopPropagation();
         cardActionsId = p.id;
-        document.getElementById('cardActionsTitle').textContent = displayName;
-        document.getElementById('cardActionsDialog').showModal();
+        const menu = document.getElementById('cardActionsPopover');
+        const anchor = more.getBoundingClientRect();
+        // Keep the drop-down within the viewport, including the last row of cards.
+        const margin = 8;
+        const below = window.innerHeight - anchor.bottom;
+        menu.style.left = `${Math.max(margin, anchor.right - Math.min(208, window.innerWidth - 2 * margin))}px`;
+        menu.style.top = below >= 188 || below >= anchor.top ? `${anchor.bottom}px` : 'auto';
+        menu.style.bottom = menu.style.top === 'auto' ? `${window.innerHeight - anchor.top}px` : 'auto';
     });
     controls.append(tag, teamButton, more);
 
@@ -340,6 +387,7 @@ function renderPokemonCard(p) {
 }
 
 function render() {
+    document.getElementById('cardActionsPopover')?.hidePopover();
     cancelPokemonTouchDrag?.();
     draggedPokemonId = null;
 

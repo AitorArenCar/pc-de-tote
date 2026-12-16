@@ -589,3 +589,70 @@
         max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 8px);
     }
 }
+
+.pokemon-stats-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 8px 4px 0;
+}
+
+.pokemon-stats-toggle {
+    min-height: 44px;
+    font-size: 13px;
+}
+
+.pokemon-stats-toggle[aria-pressed="true"] {
+    border-color: #71dce2;
+    color: #a4eff1;
+}
+
+.pokemon-stats-radar svg {
+    display: block;
+    width: 100%;
+    max-width: 380px;
+    margin-inline: auto;
+}
+
+.stats-radar-grid {
+    fill: none;
+    stroke: rgba(215, 232, 255, .26);
+    stroke-width: 1;
+}
+
+.stats-radar-values {
+    transform-origin: 180px 126px;
+    animation: pokemon-stats-grow 380ms ease-out both;
+}
+
+.stats-radar-values polygon {
+    fill: rgba(65, 224, 214, .3);
+    stroke: #71dce2;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.stats-radar-values circle {
+    fill: #a4eff1;
+}
+
+.stats-radar-labels {
+    fill: #c9d6ec;
+    font-size: 13px;
+}
+
+.stats-radar-labels tspan {
+    fill: #f0f7ff;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+@keyframes pokemon-stats-grow {
+    from { transform: scale(0); }
+    to { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stats-radar-values { animation: none; }
+}
